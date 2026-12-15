@@ -17,6 +17,8 @@ export interface State {
   snapshot: ConfigSnapshot;
   problems: Problem[];
   platform: Platform;
+  /** False until VS Code trusts the folder: hook scripts were then not looked up. */
+  pathsLookedUp: boolean;
 }
 
 type Nested = { files: string[]; limited: boolean };
@@ -96,8 +98,9 @@ export class ConfigStore implements vscode.Disposable {
     this.repoRoots = snapshot.projects.flatMap((p) => (p.repoRoot ? [p.repoRoot] : []));
     this.watch(roots, folders);
     this.usedFolders = foldersOf(snapshot, roots);
-    const problems = await findProblems(snapshot, fs, roots, { lookUpPaths: vscode.workspace.isTrusted });
-    return { snapshot, problems, platform: roots.platform };
+    const pathsLookedUp = vscode.workspace.isTrusted;
+    const problems = await findProblems(snapshot, fs, roots, { lookUpPaths: pathsLookedUp });
+    return { snapshot, problems, platform: roots.platform, pathsLookedUp };
   }
 
   private async findNested(dir: string, roots: Roots): Promise<Nested> {

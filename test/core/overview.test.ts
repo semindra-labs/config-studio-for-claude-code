@@ -171,6 +171,13 @@ test('with nothing found the tree is empty, so the welcome text shows', async ()
   assert.deepEqual(buildOverview(await scanFiles({ 'p/x.txt': '' }, ['p']), []), []);
 });
 
+test('says that hook scripts were not looked up', async () => {
+  const snapshot = await scanFiles({ 'p/CLAUDE.md': '' }, ['p']);
+  const notes = (lookedUp: boolean) => child(buildOverview(snapshot, [], lookedUp), 'Not included').children!.map((n) => n.label).join();
+  assert.match(notes(false), /Missing hook scripts/);
+  assert.doesNotMatch(notes(true), /hook scripts/);
+});
+
 test('two open folders of one repository list a shared file once', async () => {
   const snapshot = await scanFiles({ 'r/.git/HEAD': '', 'r/CLAUDE.md': '', 'r/a/x': '', 'r/b/x': '' }, ['r/a', 'r/b']);
   assert.deepEqual(rows(section('memory', snapshot)), ['CLAUDE.md | Project (a, b) · ../CLAUDE.md']);

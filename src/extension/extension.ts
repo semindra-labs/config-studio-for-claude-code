@@ -18,7 +18,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const store = new ConfigStore(() => currentRoots(context));
   context.subscriptions.push(output, store, new ProblemDecorations(), publishProblems(store), createStatusItem(store), new LensProvider(store));
 
-  const overview = new ConfigTreeProvider(store, ({ snapshot, problems }) => buildOverview(snapshot, problems));
+  const overview = new ConfigTreeProvider(store, ({ snapshot, problems, pathsLookedUp }) => buildOverview(snapshot, problems, pathsLookedUp));
   const effective = new ConfigTreeProvider(store, ({ snapshot }) => buildEffective(snapshot));
   context.subscriptions.push(
     overview,

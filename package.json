@@ -2,7 +2,7 @@
   "name": "claude-config-studio",
   "displayName": "Config Studio for Claude Code",
   "description": "See all your Claude Code configuration in one place: what is active, where it comes from, and what is wrong with it.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "publisher": "semindra-labs",
   "license": "MIT",

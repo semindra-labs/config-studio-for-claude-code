@@ -50,7 +50,7 @@ const SECTIONS: Record<Section, { label: string; kind: ItemKind; files: FileKind
  * One group for each type. They are rows of one tree because VS Code doesn't show icons on the headers of
  * separate sidebar sections.
  */
-export function buildOverview(snapshot: ConfigSnapshot, problems: readonly Problem[]): TreeNode[] {
+export function buildOverview(snapshot: ConfigSnapshot, problems: readonly Problem[], pathsLookedUp = true): TreeNode[] {
   const groups = (Object.keys(SECTIONS) as Section[]).flatMap((section) => {
     const rows = buildSection(section, snapshot, problems);
     if (!rows.length) return [];
@@ -62,7 +62,7 @@ export function buildOverview(snapshot: ConfigSnapshot, problems: readonly Probl
   const bad = collect(snapshot, (l) => l.files, (f) => [f.path]).filter((f) => mark(context.byFile.get(f.value.path) ?? []).problem);
   if (bad.length) groups.push(group('problems', 'Files with problems', 'warning', withIds('problems', bad, (f) => f.value.path, (id, f) => fileNode(id, f, context))));
   // With nothing found, the view shows its welcome text instead.
-  if (groups.length) groups.push(notIncluded());
+  if (groups.length) groups.push(notIncluded(pathsLookedUp));
   return groups;
 }
 
@@ -218,8 +218,9 @@ function fileNode(id: string, { value: file, projects }: Found<SourceFile>, cont
   };
 }
 
-function notIncluded(): TreeNode {
+function notIncluded(pathsLookedUp: boolean): TreeNode {
   const notes = ['The contents of plugins', 'Managed settings from the registry, macOS policy or a server', 'Command line options of a running session'];
+  if (!pathsLookedUp) notes.unshift('Missing hook scripts, until you trust this folder in VS Code');
   return { ...group('notIncluded', 'Not included', 'info', notes.map((label, n) => ({ id: `notIncluded/${n}`, label }))), description: '' };
 }
 
