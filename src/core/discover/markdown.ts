@@ -32,19 +32,22 @@ function agentState(doc: Frontmatter, name: string | undefined): LoadState {
 
 export async function scanSkills(ctx: ScanContext, layer: ConfigLayer, dir: string, scope: Scope): Promise<void> {
   for (const entry of await ctx.fs.readDir(dir)) {
-    if (entry.kind !== 'dir') continue;
-    const folder = entry.name;
-    const loaded = await load(ctx, layer, { path: path.join(dir, folder, 'SKILL.md'), kind: 'skill', scope }, parseFrontmatter);
-    if (!loaded) continue;
-    // A skill still loads when its YAML is broken, just without its fields.
-    const name = loaded.doc.valid ? fieldText(loaded.doc, 'name') : undefined;
-    const reserved = folder.toLowerCase() === 'synced' || /^anthropic-skills(:|$)/.test(folder);
-    const state: LoadState = reserved ? { status: 'ignored', reason: 'This folder name is reserved by Claude Code.' } : { status: 'unknown' };
-    const item = markdownItem('skill', name ?? folder, loaded, state);
-    item.names = [...new Set(name ? [folder, name] : [folder])];
-    layer.items.push(item);
-    addFrontmatterHooks(layer, loaded, state);
+    if (entry.kind === 'dir') await addSkill(ctx, layer, path.join(dir, entry.name, 'SKILL.md'), scope);
   }
+}
+
+export async function addSkill(ctx: ScanContext, layer: ConfigLayer, file: string, scope: Scope): Promise<void> {
+  const loaded = await load(ctx, layer, { path: file, kind: 'skill', scope }, parseFrontmatter);
+  if (!loaded) return;
+  const folder = path.basename(path.dirname(file));
+  // A skill still loads when its YAML is broken, just without its fields.
+  const name = loaded.doc.valid ? fieldText(loaded.doc, 'name') : undefined;
+  const reserved = folder.toLowerCase() === 'synced' || /^anthropic-skills(:|$)/.test(folder);
+  const state: LoadState = reserved ? { status: 'ignored', reason: 'This folder name is reserved by Claude Code.' } : { status: 'unknown' };
+  const item = markdownItem('skill', name ?? folder, loaded, state);
+  item.names = [...new Set(name ? [folder, name] : [folder])];
+  layer.items.push(item);
+  addFrontmatterHooks(layer, loaded, state);
 }
 
 export async function scanCommands(ctx: ScanContext, layer: ConfigLayer, dir: string, scope: Scope): Promise<void> {

@@ -33,7 +33,46 @@
     }
   },
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "configStudio",
+          "title": "Config Studio",
+          "icon": "media/view.svg"
+        }
+      ]
+    },
+    "views": {
+      "configStudio": [
+        {
+          "id": "configStudio.overview",
+          "name": "Overview",
+          "icon": "media/view.svg"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "configStudio.overview",
+        "contents": "No Claude Code configuration found.\n[Refresh](command:configStudio.refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "configStudio.refresh",
+          "when": "view == configStudio.overview",
+          "group": "navigation"
+        }
+      ]
+    },
     "commands": [
+      {
+        "command": "configStudio.refresh",
+        "title": "Refresh",
+        "category": "Config Studio",
+        "icon": "$(refresh)"
+      },
       {
         "command": "configStudio.showSummary",
         "title": "Show Configuration Summary",

@@ -3,6 +3,7 @@
   "model": "opus",
   "cleanupPeriodDays": 30,
   "someBrandNewSetting": true,
+  "enabledPlugins": { "formatter@acme-tools": true, "old-linter@acme-tools": false },
   "apiKeyHelper": "get-key --token CANARY-helper-token",
   "env": {
     "ANTHROPIC_AUTH_TOKEN": "CANARY-env-token",

@@ -29,7 +29,7 @@ export async function scanProjectMemory(ctx: ScanContext, layer: ConfigLayer, di
   }
 }
 
-async function addMemoryFile(ctx: ScanContext, layer: ConfigLayer, file: string, scope: Scope): Promise<void> {
+export async function addMemoryFile(ctx: ScanContext, layer: ConfigLayer, file: string, scope: Scope): Promise<void> {
   if ((await ctx.fs.kind(file)) !== 'file') return;
   layer.files.push({ kind: 'memory', scope, path: file, state: 'ok', issues: [] });
   layer.items.push({ kind: 'memory', name: path.basename(file), origin: { scope, file, range: FILE_START }, status: 'unknown' });

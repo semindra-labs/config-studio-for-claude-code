@@ -51,6 +51,13 @@ export function samePath(a: string, b: string, platform: Platform): boolean {
   return pathKey(a, platform) === pathKey(b, platform);
 }
 
+/** Whether `target` is `dir` or something inside it. */
+export function containsPath(dir: string, target: string, platform: Platform): boolean {
+  const base = pathKey(dir, platform);
+  const key = pathKey(target, platform);
+  return key === base || key.startsWith(base.endsWith('/') ? base : `${base}/`);
+}
+
 export function pathKey(value: string, platform: Platform): string {
   if (platform !== 'win32') return value.length > 1 ? value.replace(/\/+$/, '') : value;
   return value.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();

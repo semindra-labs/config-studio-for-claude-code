@@ -19,7 +19,7 @@ export interface Origin {
   range: Range;
 }
 
-export type ItemKind = 'setting' | 'permission' | 'hook' | 'mcpServer' | 'agent' | 'skill' | 'command' | 'memory';
+export type ItemKind = 'setting' | 'permission' | 'hook' | 'mcpServer' | 'agent' | 'skill' | 'command' | 'memory' | 'plugin';
 
 /**
  * `unknown`: found, but not compared with other scopes yet, or the docs don't settle it.
@@ -38,6 +38,8 @@ export interface ConfigItem {
   origin: Origin;
   status: ItemStatus;
   reason?: string;
+  /** Set when it loads only once Claude works in this subfolder. Relative to the start folder. */
+  onDemand?: string;
   /** Settings only: whether the key is in the known-key list. */
   recognised?: boolean;
   /** Permission rules only. */
@@ -89,4 +91,6 @@ export interface ProjectLayer extends ConfigLayer {
   /** The folder a Claude Code session would start in. */
   dir: string;
   repoRoot?: string;
+  /** True when there were too many files in subfolders to list them all. */
+  nestedLimited?: boolean;
 }

@@ -4,7 +4,7 @@ import disk = require('node:fs/promises');
 import * as path from 'node:path';
 import { test } from 'node:test';
 import { isNetworkPath, NodeFs } from '../../src/core/fs';
-import { pathKey, resolveRoots, samePath } from '../../src/core/roots';
+import { containsPath, pathKey, resolveRoots, samePath } from '../../src/core/roots';
 import { tempDir, writeFiles } from '../helpers';
 
 const WINDOWS = process.platform === 'win32';
@@ -34,6 +34,14 @@ test('paths are compared the way each platform does', () => {
   assert.ok(samePath('D:\\Work\\Shop\\', 'd:/work/shop', 'win32'));
   assert.ok(!samePath('/Work', '/work', 'linux'));
   assert.equal(pathKey('/', 'linux'), '/');
+});
+
+test('containsPath needs a whole folder name to match', () => {
+  assert.ok(containsPath('C:\\', 'c:/Users/me', 'win32'));
+  assert.ok(containsPath('/', '/home/me', 'linux'));
+  assert.ok(containsPath('/home/me/', '/home/me', 'linux'));
+  assert.ok(!containsPath('/home/me', '/home/mel', 'linux'));
+  assert.ok(!containsPath('/home/me/app', '/home/me', 'linux'));
 });
 
 test('network paths are recognised', () => {

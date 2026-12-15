@@ -2,13 +2,20 @@ import * as path from 'node:path';
 import { emptyLayer, findRepoRoot, isUserConfigParent, parentsOf, type ScanContext } from './discover/context';
 import { scanAgents, scanCommands, scanSkills } from './discover/markdown';
 import { scanProjectMemory, scanSharedMemory } from './discover/memory';
+import { scanNested } from './discover/nested';
 import { addLocalMcpServers, scanGlobalConfig, scanManagedSettings, scanProjectSettings, scanSettingsFile } from './discover/settings';
 import type { ReadFs } from './fs';
 import type { Roots } from './roots';
 import type { ConfigLayer, ConfigSnapshot, ItemKind, ProjectLayer, Scope } from './types';
 
-/** Finds all configuration. Each project folder is treated as the start folder of its own session. */
-export async function scan(fs: ReadFs, roots: Roots, projectDirs: readonly string[]): Promise<ConfigSnapshot> {
+/** CLAUDE.md, CLAUDE.local.md, AGENTS.md and SKILL.md files below a project folder. Others are skipped. */
+export type FindNested = (dir: string) => Promise<{ files: readonly string[]; limited: boolean }>;
+
+/**
+ * Finds all configuration. Each project folder is treated as the start folder of its own session.
+ * Files in subfolders are listed only when `findNested` is given.
+ */
+export async function scan(fs: ReadFs, roots: Roots, projectDirs: readonly string[], findNested?: FindNested): Promise<ConfigSnapshot> {
   const ctx: ScanContext = { fs, roots };
   const shared = emptyLayer();
   await scanManagedSettings(ctx, shared);
@@ -30,6 +37,11 @@ export async function scan(fs: ReadFs, roots: Roots, projectDirs: readonly strin
       if (!isUserConfigParent(folder, roots)) await scanClaudeFolder(ctx, layer, path.join(folder, '.claude'), 'project');
     }
     await scanProjectMemory(ctx, layer, dir);
+    if (findNested) {
+      const nested = await findNested(dir);
+      await scanNested(ctx, layer, shared, nested.files);
+      if (nested.limited) layer.nestedLimited = true;
+    }
     projects.push(layer);
   }
   return { shared, projects };
@@ -50,6 +62,7 @@ export const KIND_LABELS: Record<ItemKind, string> = {
   skill: 'Skills',
   command: 'Commands',
   memory: 'CLAUDE.md and rules',
+  plugin: 'Plugins',
 };
 
 /** Counts, paths and our own error text only, so it is safe to print. */

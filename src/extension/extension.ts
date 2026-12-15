@@ -1,22 +1,28 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { NodeFs } from '../core/fs';
 import { resolveRoots, type Roots } from '../core/roots';
-import { scan, summarise } from '../core/scan';
+import { summarise } from '../core/scan';
+import { OverviewProvider } from './overviewView';
+import { ConfigStore } from './store';
 
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel('Config Studio');
+  const store = new ConfigStore(() => currentRoots(context));
+  const overview = new OverviewProvider(store);
   context.subscriptions.push(
     output,
+    store,
+    overview,
+    vscode.window.createTreeView('configStudio.overview', { treeDataProvider: overview, showCollapseAll: true }),
+    vscode.commands.registerCommand('configStudio.refresh', () => store.refresh()),
     vscode.commands.registerCommand('configStudio.showSummary', async () => {
-      const roots = currentRoots(context);
-      const folders = (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === 'file');
-      const snapshot = await scan(new NodeFs(), roots, folders.map((f) => f.uri.fsPath));
+      await store.refresh();
+      const snapshot = await store.get();
       output.clear();
       output.appendLine(summarise(snapshot));
-      output.appendLine(`User configuration folder: ${roots.configDir}`);
-      output.appendLine('Not checked: plugins, and managed settings from the registry, macOS policy or a server.');
+      output.appendLine(`User configuration folder: ${currentRoots(context).configDir}`);
+      output.appendLine('Not checked: the contents of plugins, and managed settings from the registry, macOS policy or a server.');
       output.show(true);
     }),
   );

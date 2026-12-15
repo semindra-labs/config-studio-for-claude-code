@@ -5,7 +5,7 @@ import { keyScope } from '../registry/settings';
 import { pathKey, samePath } from '../roots';
 import type { ConfigLayer, Scope } from '../types';
 import { isUserConfigParent, jsonState, load, resolveWritten, type Loaded, type ScanContext } from './context';
-import { addHooks, addMcpServers, addPermissions, addSetting } from './items';
+import { addHooks, addMcpServers, addPermissions, addPlugins, addSetting } from './items';
 
 export async function scanSettingsFile(ctx: ScanContext, layer: ConfigLayer, file: string, scope: Scope): Promise<void> {
   const loaded = await load(ctx, layer, { path: file, kind: 'settings', scope }, parseJson);
@@ -17,7 +17,8 @@ export async function scanSettingsFile(ctx: ScanContext, layer: ConfigLayer, fil
     else if (key === 'hooks' && value.kind === 'object') addHooks(layer, loaded, value, jsonState(loaded.file));
     else if (key === 'env' && value.kind === 'object') {
       for (const variable of effectiveEntries(value)) addSetting(layer, loaded, variable, ['env', variable.key]);
-    } else if (key === 'managedMcpServers' && scope === 'managed') addMcpServers(layer, loaded, value, scope);
+    } else if (key === 'enabledPlugins' && value.kind === 'object') addPlugins(layer, loaded, value);
+    else if (key === 'managedMcpServers' && scope === 'managed') addMcpServers(layer, loaded, value, scope);
     else addSetting(layer, loaded, entry, [key]);
   }
 }

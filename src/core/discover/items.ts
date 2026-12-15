@@ -43,6 +43,21 @@ export function addPermissions(layer: ConfigLayer, loaded: Loaded<ParsedDoc>, pe
   }
 }
 
+/** `enabledPlugins` maps "plugin@marketplace" to true, false or a more detailed value. */
+export function addPlugins(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>, plugins: ValueNode): void {
+  for (const entry of effectiveEntries(plugins)) {
+    const value = entry.value.kind === 'scalar' ? entry.value.value : undefined;
+    layer.items.push({
+      kind: 'plugin',
+      name: entry.key,
+      detail: value === true ? 'enabled' : value === false ? 'disabled' : oneLine(describeValue(entry.value, ['enabledPlugins', entry.key])),
+      origin: { scope: file.scope, file: file.path, range: doc.lines.range(entry.keyStart, entry.keyEnd) },
+      ...jsonState(file),
+      raw: new Sensitive(toValue(entry.value)),
+    });
+  }
+}
+
 /** For settings files, and for the frontmatter of agents and skills, which has the same shape. */
 export function addHooks(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>, hooks: ValueNode, state: LoadState): void {
   for (const event of effectiveEntries(hooks)) {
