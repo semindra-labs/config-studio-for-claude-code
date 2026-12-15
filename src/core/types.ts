@@ -28,6 +28,20 @@ export type ItemKind = 'setting' | 'permission' | 'hook' | 'mcpServer' | 'agent'
  */
 export type ItemStatus = 'active' | 'overridden' | 'ignored' | 'unknown';
 
+export type Severity = 'error' | 'warning' | 'info';
+
+/** Something wrong with the configuration. Every text is safe to show. */
+export interface Problem {
+  file: string;
+  range: Range;
+  severity: Severity;
+  /** Short and stable, shown next to the message. */
+  code: string;
+  message: string;
+  /** The other place it is about. */
+  related?: { file: string; range: Range; message: string };
+}
+
 export interface ConfigItem {
   kind: ItemKind;
   /** Safe to show: secrets are already masked. */
@@ -39,9 +53,15 @@ export interface ConfigItem {
   origin: Origin;
   status: ItemStatus;
   reason?: string;
+  /** Set when `reason` is something to fix in this item itself. */
+  issue?: { code: string; severity: Severity };
+  /** Hooks only: where its command is written. */
+  at?: Range;
+  /** Everything written for it, when that is more than `origin.range`. */
+  span?: Range;
   /** Set when it loads only once Claude works in this subfolder. Relative to the start folder. */
   onDemand?: string;
-  /** Settings only: whether the key is in the known-key list. */
+  /** Settings and hooks: whether Config Studio knows the key or the event. */
   recognised?: boolean;
   /** Permission rules only. */
   behavior?: 'allow' | 'ask' | 'deny';

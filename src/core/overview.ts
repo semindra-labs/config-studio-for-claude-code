@@ -1,8 +1,9 @@
 import * as path from 'node:path';
 import { oneLine } from './discover/context';
-import { KIND_LABELS } from './scan';
+import { problemLine } from './check/problems';
+import { plural } from './ladder';
 import { compare, group, location, projectNames, SCOPE_LABELS, SCOPE_ORDER, withIds, type TreeNode } from './tree';
-import type { ConfigItem, ConfigLayer, ConfigSnapshot, ItemKind, Scope, SourceFile } from './types';
+import type { ConfigItem, ConfigLayer, ConfigSnapshot, FileKind, ItemKind, Position, Problem, Scope, SourceFile } from './types';
 
 const ICONS: Record<ItemKind, string> = {
   setting: 'settings-gear',
@@ -30,50 +31,118 @@ interface Found<T> {
   dir?: string;
 }
 
-/** Groups everything by type. Says what exists and where, not which one wins. */
-export function buildOverview(snapshot: ConfigSnapshot): TreeNode[] {
-  const items = collect(snapshot, (l) => l.items, (i) => [i.kind, i.origin.file, JSON.stringify(i.origin.range), i.name, i.onDemand]);
-  const groups: TreeNode[] = [];
-  for (const kind of Object.keys(KIND_LABELS) as ItemKind[]) {
-    const ofKind = items.filter((f) => f.value.kind === kind);
-    if (ofKind.length) groups.push(kindGroup(kind, ofKind));
+export type Section = 'agents' | 'skills' | 'commands' | 'hooks' | 'mcp' | 'permissions' | 'files' | 'memory' | 'plugins';
+
+const SECTIONS: Record<Section, { kind: ItemKind; files: FileKind[] }> = {
+  agents: { kind: 'agent', files: ['agent'] },
+  skills: { kind: 'skill', files: ['skill'] },
+  commands: { kind: 'command', files: ['command'] },
+  hooks: { kind: 'hook', files: [] },
+  mcp: { kind: 'mcpServer', files: ['mcp'] },
+  permissions: { kind: 'permission', files: [] },
+  files: { kind: 'setting', files: ['settings', 'globalConfig'] },
+  memory: { kind: 'memory', files: ['memory'] },
+  plugins: { kind: 'plugin', files: [] },
+};
+
+/** The rows of one sidebar section. Says what exists and where, and marks what is wrong. */
+export function buildSection(section: Section, snapshot: ConfigSnapshot, problems: readonly Problem[]): TreeNode[] {
+  const { kind, files: fileKinds } = SECTIONS[section];
+  const all = collect(snapshot, (l) => l.items, (i) => [i.kind, i.origin.file, JSON.stringify(i.origin.range), i.name, i.onDemand]);
+  const items = all.filter((f) => f.value.kind === kind);
+  const files = collect(snapshot, (l) => l.files, (f) => [f.path]).filter((f) => fileKinds.includes(f.value.kind));
+  const context: Context = { byFile: groupByFile(problems) };
+
+  const rows = section === 'files' ? fileRows(files, items, context) : kindRows(kind, items, context);
+  if (section !== 'files') {
+    // A file that gives no rows would otherwise go unnoticed.
+    const listed = new Set(items.map((f) => f.value.origin.file));
+    const hidden = files.filter(({ value: f }) => f.state !== 'ok' && (f.kind === 'mcp' || !listed.has(f.path)));
+    rows.push(...withIds(`${section}/file`, hidden, (f) => f.value.path, (id, f) => fileNode(id, f, context)));
   }
-  const bad = collect(snapshot, (l) => l.files, (f) => [f.path]).filter((f) => f.value.state !== 'ok' || f.value.issues.length);
-  if (bad.length) groups.push(group('files', 'Files with problems', 'warning', withIds('files', bad, (f) => f.value.path, fileNode)));
-  // With nothing found, the view shows its welcome text instead.
-  if (groups.length) groups.push(notIncluded(snapshot));
-  return groups;
+  if (rows.length && (section === 'memory' || section === 'skills') && snapshot.projects.some((p) => p.nestedLimited)) {
+    rows.push({ id: `${section}/limited`, label: 'Some subfolders are not listed', description: 'too many files', icon: 'info' });
+  }
+  if (rows.length && section === 'files') rows.push(notIncluded());
+  return rows;
 }
 
-function kindGroup(kind: ItemKind, items: Found<ConfigItem>[]): TreeNode {
-  const nodes = (id: string, list: Found<ConfigItem>[]) =>
-    withIds(id, list, ({ value: i }) => [i.origin.scope, i.origin.file, i.onDemand ?? '', i.name].join('|'), itemNode);
-  const label = KIND_LABELS[kind];
+/** How many things a section lists, without its headings. */
+export function countItems(section: Section, snapshot: ConfigSnapshot): number {
+  if (section === 'files') return new Set(allLayers(snapshot).flatMap((l) => l.files.filter((f) => SECTIONS.files.files.includes(f.kind)).map((f) => f.path))).size;
+  return collect(snapshot, (l) => l.items.filter((i) => i.kind === SECTIONS[section].kind), (i) => [i.origin.file, JSON.stringify(i.origin.range), i.name, i.onDemand]).length;
+}
+
+interface Context {
+  byFile: Map<string, Problem[]>;
+}
+
+function kindRows(kind: ItemKind, items: Found<ConfigItem>[], context: Context): TreeNode[] {
+  const nodes = (id: string, list: Found<ConfigItem>[]) => withIds(id, list, itemKey, (rowId, f) => itemNode(rowId, f, context));
   if (kind === 'permission') {
     const sorted = [...items].sort(byScope);
-    const children = BEHAVIORS.flatMap(([behavior, title]) => {
+    return BEHAVIORS.flatMap(([behavior, title]) => {
       const rules = sorted.filter((f) => f.value.behavior === behavior);
-      return rules.length ? [group(`permission/${behavior}`, title, undefined, nodes(`permission/${behavior}`, rules))] : [];
+      if (!rules.length) return [];
+      const id = `permission/${behavior}`;
+      return [marked({ ...group(id, title, undefined, nodes(id, rules)), description: plural(rules.length, 'rule') })];
     });
-    return { ...group(kind, label, ICONS[kind], children), description: String(items.length) };
-  }
-  if (kind === 'hook') {
-    const events = [...new Set(items.map((f) => f.value.event ?? ''))].sort();
-    const children = events.map((event) => {
-      const id = `hook/${event}`;
-      return group(id, oneLine(event), undefined, nodes(id, items.filter((f) => (f.value.event ?? '') === event)));
-    });
-    return { ...group(kind, label, ICONS[kind], children), description: String(items.length) };
   }
   // Instruction files stay in the order Claude Code loads them. The rest put equal names together.
-  const sorted = kind === 'memory' ? items : [...items].sort((a, b) => compare(a.value.name, b.value.name) || byScope(a, b));
-  const result = group(kind, label, ICONS[kind], nodes(kind, sorted));
-  if (kind === 'plugin') result.tooltip = 'Plugins named in settings files. What a plugin contains is not listed.';
+  return nodes(kind, kind === 'memory' ? items : [...items].sort((a, b) => compare(rowName(a.value), rowName(b.value)) || byScope(a, b)));
+}
+
+function fileRows(files: Found<SourceFile>[], items: Found<ConfigItem>[], context: Context): TreeNode[] {
+  const sorted = [...files].sort((a, b) => SCOPE_ORDER.indexOf(a.value.scope) - SCOPE_ORDER.indexOf(b.value.scope));
+  return withIds('files', sorted, (f) => f.value.path, (id, file) => {
+    const own = items.filter((i) => i.value.origin.file === file.value.path);
+    const children = withIds(id, own, itemKey, (rowId, f) => itemNode(rowId, f, context, false));
+    const row = fileNode(id, file, context);
+    return children.length ? { ...row, children } : row;
+  });
+}
+
+function itemKey({ value: i }: Found<ConfigItem>): string {
+  return [i.origin.scope, i.origin.file, i.onDemand ?? '', i.name].join('|');
+}
+
+/** A heading shows the worst problem below it. */
+function marked(node: TreeNode): TreeNode {
+  const below = (node.children ?? []).map((c) => c.problem);
+  const problem = below.includes('error') ? 'error' : below.includes('warning') ? 'warning' : undefined;
+  return problem ? { ...node, problem } : node;
+}
+
+function groupByFile(problems: readonly Problem[]): Map<string, Problem[]> {
+  const result = new Map<string, Problem[]>();
+  for (const p of problems) result.set(p.file, [...(result.get(p.file) ?? []), p]);
   return result;
 }
 
-function itemNode(id: string, found: Found<ConfigItem>): TreeNode {
+/** The problems of one item. Agents, skills and the like have a file of their own. */
+function problemsOf(item: ConfigItem, { byFile }: Context): Problem[] {
+  const all = byFile.get(item.origin.file) ?? [];
+  if (['agent', 'skill', 'command', 'memory'].includes(item.kind)) return all;
+  const { start, end } = item.span ?? item.origin.range;
+  return all.filter((p) => !before(p.range.start, start) && before(p.range.start, end));
+}
+
+function before(a: Position, b: Position): boolean {
+  return a.line < b.line || (a.line === b.line && a.character < b.character);
+}
+
+function mark(problems: Problem[]): Pick<TreeNode, 'problem'> {
+  const worst = problems.some((p) => p.severity === 'error') ? 'error' : problems.some((p) => p.severity === 'warning') ? 'warning' : undefined;
+  return worst ? { problem: worst } : {};
+}
+
+function allLayers(snapshot: ConfigSnapshot): ConfigLayer[] {
+  return [snapshot.shared, ...snapshot.projects];
+}
+
+function itemNode(id: string, found: Found<ConfigItem>, context: Context, showScope = true): TreeNode {
   const { value: item, projects, dir } = found;
+  const problems = problemsOf(item, context);
   const ignored = item.status === 'ignored';
   const unrecognised = item.recognised === false;
   let scope = scopeText(item.origin.scope, projects);
@@ -89,42 +158,48 @@ function itemNode(id: string, found: Found<ConfigItem>): TreeNode {
   const notes = [
     item.names && item.names.length > 1 ? `Runs as ${item.names.map((n) => `/${n}`).join(' or ')}` : undefined,
     item.onDemand ? `Loads once Claude works on files in ${item.onDemand}/.` : undefined,
-    ignored ? `Not loaded: ${item.reason ?? ''}` : undefined,
-    unrecognised ? 'Unrecognised: not in the list of settings Config Studio knows. Claude Code adds settings often, so this may be fine.' : undefined,
+    ignored && !item.issue ? `Not loaded: ${item.reason ?? ''}` : undefined,
+    unrecognised && item.kind === 'setting' ? 'Unrecognised: not in the list of settings Config Studio knows. Claude Code adds settings often, so this may be fine.' : undefined,
+    ...problems.map(problemLine),
   ];
   return {
     id,
     label: oneLine(rowName(item)),
-    description: [scope, ignored ? 'not loaded' : undefined, unrecognised ? 'unrecognised' : undefined, detail].filter(Boolean).join(' · '),
+    description: [item.kind === 'hook' ? matcherText(item) : undefined, showScope ? scope : undefined, ignored ? 'not loaded' : undefined, unrecognised ? 'unrecognised' : undefined, detail].filter(Boolean).join(' · '),
     tooltip: [oneLine(item.name), item.detail, ...notes, `${scope}: ${location(item.origin.file, item.origin.range)}`].filter(Boolean).join('\n'),
     icon: ignored ? 'circle-slash' : unrecognised ? 'question' : ICONS[item.kind],
     open: { file: item.origin.file, range: item.origin.range },
+    ...mark(problems),
   };
 }
 
-/** Hooks already sit under their event, so only the matcher is left to show. */
+/** A hook shows its event as the name, and its matcher after it. */
 function rowName(item: ConfigItem): string {
-  if (item.kind !== 'hook' || !item.event) return item.name;
-  return item.name === item.event ? 'Always' : item.name.slice(item.event.length + 2, -1);
+  return item.event ?? item.name;
 }
 
-function fileNode(id: string, { value: file, projects }: Found<SourceFile>): TreeNode {
-  const first = file.issues[0];
+function matcherText(item: ConfigItem): string | undefined {
+  return item.event && item.name !== item.event ? oneLine(item.name.slice(item.event.length + 2, -1)) : undefined;
+}
+
+function fileNode(id: string, { value: file, projects }: Found<SourceFile>, context: Context): TreeNode {
+  const problems = context.byFile.get(file.path) ?? [];
+  const first = file.state === 'ok' ? undefined : file.issues[0];
   const range = first?.range ?? { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
   const scope = scopeText(file.scope, projects);
   return {
     id,
     label: path.basename(file.path),
-    description: [scope, first?.message].filter(Boolean).join(' · '),
-    tooltip: [...file.issues.map((i) => `Line ${i.range.start.line + 1}: ${i.message}`), `${scope}: ${file.path}`].join('\n'),
-    icon: file.state === 'ok' ? 'warning' : 'error',
+    description: [scope, first && (file.kind === 'settings' && file.scope !== 'managed' ? 'skipped' : 'has errors')].filter(Boolean).join(' · '),
+    tooltip: [`${scope}: ${file.path}`, ...problems.map((p) => `Line ${p.range.start.line + 1}. ${problemLine(p)}`)].join('\n'),
+    icon: file.scope === 'managed' ? 'lock' : 'json',
     open: { file: file.path, range },
+    ...mark(problems),
   };
 }
 
-function notIncluded(snapshot: ConfigSnapshot): TreeNode {
+function notIncluded(): TreeNode {
   const notes = ['The contents of plugins', 'Managed settings from the registry, macOS policy or a server', 'Command line options of a running session'];
-  if (snapshot.projects.some((p) => p.nestedLimited)) notes.push('Some CLAUDE.md files and skills in subfolders, because there are too many');
   return { ...group('notIncluded', 'Not included', 'info', notes.map((label, n) => ({ id: `notIncluded/${n}`, label }))), description: '' };
 }
 

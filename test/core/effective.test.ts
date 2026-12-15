@@ -1,7 +1,8 @@
 import * as assert from 'node:assert/strict';
 import * as path from 'node:path';
 import { test } from 'node:test';
-import { buildEffective, settingsLayers } from '../../src/core/effective';
+import { buildEffective } from '../../src/core/effective';
+import { settingsLayers } from '../../src/core/session';
 import { mergeRules, mergeSettings, type EffectiveRule, type EffectiveSetting } from '../../src/core/merge';
 import type { Platform } from '../../src/core/roots';
 import { scan } from '../../src/core/scan';

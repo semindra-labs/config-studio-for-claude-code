@@ -12,10 +12,14 @@ export interface TreeNode {
   /** A codicon name. */
   icon?: string;
   open?: { file: string; range: Range };
+  /** The worst problem at this place or in a row below it. */
+  problem?: 'error' | 'warning';
   children?: TreeNode[];
 }
 
 export const SCOPE_LABELS: Record<Scope, string> = { managed: 'Managed', local: 'Local', project: 'Project', user: 'User' };
+/** The longer names, for text without a tree around it. */
+export const SCOPE_NAMES: Record<Scope, string> = { managed: 'Managed', local: 'Project local', project: 'Shared project', user: 'User' };
 /** Strongest first. */
 export const SCOPE_ORDER: Scope[] = ['managed', 'local', 'project', 'user'];
 

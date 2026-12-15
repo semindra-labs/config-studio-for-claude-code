@@ -37,13 +37,20 @@ export function parseJson(text: string): ParsedDoc {
 
   const errors: ParseError[] = [];
   const tree = parseTree(text, errors, { disallowComments: true, allowTrailingComma: false });
-  const issues: ParseIssue[] = errors.map((e) => ({
-    code: 'json-syntax',
-    message: MESSAGES[e.error] ?? 'Invalid JSON.',
-    range: lines.range(e.offset, e.offset + e.length),
-  }));
+  const issues: ParseIssue[] = [];
+  let comma = -1;
+  for (const e of errors) {
+    // The parser reports a trailing comma at the bracket after it, sometimes twice.
+    const before = text.slice(0, e.offset).trimEnd().length - 1;
+    if (text[before] === ',' && /[}\]]/.test(text[e.offset] ?? '')) {
+      if (before !== comma) issues.push({ code: 'strict-json', message: 'Trailing comma. This file must be strict JSON.', range: lines.range(before, before + 1) });
+      comma = before;
+      continue;
+    }
+    issues.push({ code: 'strict-json', message: MESSAGES[e.error] ?? 'Invalid JSON.', range: lines.range(e.offset, e.offset + e.length) });
+  }
   if (!issues.length && !parses(text)) {
-    issues.push({ code: 'json-syntax', message: 'Invalid JSON.', range: lines.range(0, 0) });
+    issues.push({ code: 'strict-json', message: 'Invalid JSON.', range: lines.range(0, 0) });
   }
   const valid = issues.length === 0;
 

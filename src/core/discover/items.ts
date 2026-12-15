@@ -16,6 +16,7 @@ export function addSetting(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>,
     origin: { scope: file.scope, file: file.path, range: doc.lines.range(entry.keyStart, entry.keyEnd) },
     ...jsonState(file),
     recognised: isRecognised(name) || (keyPath[0] === 'env' && keyPath.length > 1),
+    span: doc.lines.range(entry.keyStart, entry.value.end),
     raw: new Sensitive(toValue(entry.value)),
   });
 }
@@ -60,14 +61,31 @@ export function addPlugins(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>,
 
 /** For settings files, and for the frontmatter of agents and skills, which has the same shape. */
 export function addHooks(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>, hooks: ValueNode, state: LoadState): void {
+  const usable = state.status === 'unknown';
+  const wrongShape = (node: ValueNode, message: string) => {
+    if (usable) file.issues.push({ code: 'hook-shape', message, range: doc.lines.range(node.start, node.end) });
+  };
   for (const event of effectiveEntries(hooks)) {
-    if (event.value.kind !== 'array') continue;
+    if (event.value.kind !== 'array') {
+      wrongShape(event.value, 'Each hook event needs a list. Claude Code skips this one.');
+      continue;
+    }
     for (const group of event.value.items) {
       const matcher = getString(group, 'matcher');
       const handlers = getNode(group, 'hooks');
-      if (handlers?.kind !== 'array') continue;
+      if (handlers?.kind !== 'array') {
+        wrongShape(group, 'This entry has no "hooks" list, so Claude Code skips it.');
+        continue;
+      }
+      const matcherNode = getNode(group, 'matcher');
+      if (matcherNode && matcher === undefined) {
+        wrongShape(matcherNode, 'A matcher must be text, such as "Edit|Write". Claude Code skips this entry.');
+        continue;
+      }
       for (const handler of handlers.items) {
         if (handler.kind !== 'object') continue;
+        const missing = usable ? missingField(handler) : undefined;
+        const command = getNode(handler, 'command');
         layer.items.push({
           kind: 'hook',
           name: matcher ? `${event.key} (${matcher})` : event.key,
@@ -75,11 +93,38 @@ export function addHooks(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>, h
           detail: describeHandler(handler),
           origin: { scope: file.scope, file: file.path, range: doc.lines.range(handler.start, handler.end) },
           ...state,
+          ...(missing ? { status: 'ignored' as const, reason: missing, issue: { code: 'missing-field', severity: 'error' as const } } : {}),
+          recognised: EVENTS.has(event.key),
+          ...(command ? { at: doc.lines.range(command.start, command.end) } : {}),
           raw: new Sensitive(toValue(handler)),
         });
       }
     }
   }
+}
+
+const EVENTS = new Set(
+  `SessionStart Setup InstructionsLoaded UserPromptSubmit UserPromptExpansion PreSkillShellCommand MessageDisplay PreToolUse PermissionRequest
+  PostToolUse PostToolUseFailure PostToolBatch PermissionDenied Notification SubagentStart SubagentStop TaskCreated TaskCompleted Stop StopFailure
+  Interrupt TeammateIdle ConfigChange CwdChanged DirectoryAdded FileChanged WorktreeCreate WorktreeRemove PreCompact PostCompact PreModelSwitch
+  PostModelSwitch SessionEnd Elicitation ElicitationResult`.split(/\s+/),
+);
+
+const HANDLER_FIELDS = new Map([
+  ['command', ['command']],
+  ['http', ['url']],
+  ['mcp_tool', ['server', 'tool']],
+  ['prompt', ['prompt']],
+  ['agent', ['prompt']],
+]);
+
+/** Why Claude Code skips this hook. The rest of the file still counts. */
+function missingField(handler: ValueNode): string | undefined {
+  const type = getString(handler, 'type');
+  if (type === undefined) return 'This hook has no "type", such as "command", so Claude Code skips it.';
+  // A type added after this version of Config Studio isn't a mistake.
+  const missing = HANDLER_FIELDS.get(type)?.find((field) => !getString(handler, field));
+  return missing && `This hook has no "${missing}", so Claude Code skips it.`;
 }
 
 function describeHandler(handler: ValueNode): string {
@@ -107,14 +152,21 @@ export function addMcpServers(layer: ConfigLayer, { file, doc }: Loaded<ParsedDo
       detail: describeServer(entry.value),
       origin: { scope, file: file.path, range: doc.lines.range(entry.keyStart, entry.keyEnd) },
       ...jsonState(file),
+      span: doc.lines.range(entry.keyStart, entry.value.end),
       raw: new Sensitive(toValue(entry.value)),
     };
-    if (item.status === 'unknown' && getNode(entry.value, 'url') && !getString(entry.value, 'type')) {
-      item.status = 'ignored';
-      item.reason = 'It has a "url" but no "type", so Claude Code skips it. Add "type": "http", "sse" or "ws".';
-    }
+    const missing = item.status === 'unknown' ? missingServerField(entry.value) : undefined;
+    if (missing) Object.assign(item, { status: 'ignored', reason: missing, issue: { code: 'missing-field', severity: 'error' } } satisfies LoadState);
     layer.items.push(item);
   }
+}
+
+function missingServerField(server: ValueNode): string | undefined {
+  const type = getString(server, 'type');
+  const url = getNode(server, 'url');
+  if (type === undefined && url) return 'It has a "url" but no "type", so Claude Code skips it. Add "type": "http", "sse" or "ws".';
+  if ((type ?? 'stdio') === 'stdio') return getString(server, 'command') ? undefined : 'It has no "command", which this kind of server needs.';
+  return ['http', 'streamable-http', 'sse', 'ws'].includes(type!) && !url ? 'It has no "url", which this kind of server needs.' : undefined;
 }
 
 function describeServer(server: ValueNode): string {

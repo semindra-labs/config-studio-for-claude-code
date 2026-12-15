@@ -24,12 +24,16 @@
   "extensionKind": [
     "workspace"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "workspaceContains:.claude",
+    "workspaceContains:.mcp.json",
+    "workspaceContains:CLAUDE.md"
+  ],
   "capabilities": {
     "virtualWorkspaces": false,
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Configuration files are shown, but paths written inside them are not looked up."
+      "description": "Configuration files are shown and checked, but paths written inside them, such as hook scripts, are not looked up."
     }
   },
   "contributes": {
@@ -45,21 +49,97 @@
     "views": {
       "configStudio": [
         {
-          "id": "configStudio.overview",
-          "name": "Overview",
+          "id": "configStudio.agents",
+          "name": "Agents",
           "icon": "media/view.svg"
+        },
+        {
+          "id": "configStudio.skills",
+          "name": "Skills",
+          "icon": "media/view.svg"
+        },
+        {
+          "id": "configStudio.commands",
+          "name": "Commands",
+          "icon": "media/view.svg",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "configStudio.hooks",
+          "name": "Hooks",
+          "icon": "media/view.svg"
+        },
+        {
+          "id": "configStudio.mcp",
+          "name": "MCP Servers",
+          "icon": "media/view.svg"
+        },
+        {
+          "id": "configStudio.permissions",
+          "name": "Permissions",
+          "icon": "media/view.svg"
+        },
+        {
+          "id": "configStudio.files",
+          "name": "Settings Files",
+          "icon": "media/view.svg"
+        },
+        {
+          "id": "configStudio.memory",
+          "name": "Instructions",
+          "icon": "media/view.svg",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "configStudio.plugins",
+          "name": "Plugins",
+          "icon": "media/view.svg",
+          "visibility": "collapsed"
         },
         {
           "id": "configStudio.effective",
           "name": "Effective Config",
-          "icon": "media/view.svg"
+          "icon": "media/view.svg",
+          "visibility": "collapsed"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "configStudio.overview",
-        "contents": "No Claude Code configuration found.\n[Refresh](command:configStudio.refresh)"
+        "view": "configStudio.agents",
+        "contents": "No agents found."
+      },
+      {
+        "view": "configStudio.skills",
+        "contents": "No skills found."
+      },
+      {
+        "view": "configStudio.commands",
+        "contents": "No command files found."
+      },
+      {
+        "view": "configStudio.hooks",
+        "contents": "No hooks found."
+      },
+      {
+        "view": "configStudio.mcp",
+        "contents": "No MCP servers found."
+      },
+      {
+        "view": "configStudio.permissions",
+        "contents": "No permission rules found."
+      },
+      {
+        "view": "configStudio.files",
+        "contents": "No Claude Code settings files found.\n[Refresh](command:configStudio.refresh)"
+      },
+      {
+        "view": "configStudio.memory",
+        "contents": "No CLAUDE.md or rule files found."
+      },
+      {
+        "view": "configStudio.plugins",
+        "contents": "No plugins are named in settings files."
       },
       {
         "view": "configStudio.effective",
@@ -69,9 +149,19 @@
     "menus": {
       "view/title": [
         {
+          "command": "configStudio.showEffectiveValue",
+          "when": "view == configStudio.effective || view == configStudio.files",
+          "group": "navigation@1"
+        },
+        {
+          "command": "configStudio.validateAll",
+          "when": "view == configStudio.files",
+          "group": "navigation@2"
+        },
+        {
           "command": "configStudio.refresh",
           "when": "view =~ /^configStudio\\./",
-          "group": "navigation"
+          "group": "navigation@3"
         }
       ]
     },
@@ -81,6 +171,23 @@
         "title": "Refresh",
         "category": "Config Studio",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "configStudio.showEffectiveValue",
+        "title": "Show Effective Value for Key...",
+        "category": "Config Studio",
+        "icon": "$(search)"
+      },
+      {
+        "command": "configStudio.validateAll",
+        "title": "Validate All Configuration",
+        "category": "Config Studio",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "configStudio.openSettingsFile",
+        "title": "Open Settings File for Scope...",
+        "category": "Config Studio"
       },
       {
         "command": "configStudio.showSummary",
@@ -96,6 +203,11 @@
           "default": "",
           "scope": "machine",
           "markdownDescription": "Absolute path of your Claude Code configuration folder, if it isn't `~/.claude`. Leave empty to use the `CLAUDE_CONFIG_DIR` environment variable, then `~/.claude`."
+        },
+        "configStudio.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show lines in Claude Code files that say when another file overrides a value, or when a value is ignored."
         }
       }
     }

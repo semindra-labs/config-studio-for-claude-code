@@ -34,7 +34,8 @@ Source: [Settings files and precedence](https://code.claude.com/docs/en/settings
 | Problem | What Claude Code does |
 | :- | :- |
 | Invalid JSON, or a value the schema rejects | Skips the whole user, project or local file |
-| A malformed permission rule, or an unknown hook event | Skips that entry, keeps the rest |
+| A malformed permission rule, an unknown hook event, or a hook without its required fields | Skips that entry, keeps the rest (SDK check) |
+| A value of the wrong type in a managed file | Drops the value, or uses the strictest one ([source](https://code.claude.com/docs/en/managed-settings.md)) |
 | A managed document that isn't a JSON object | Refuses to start |
 
 ## 2. Precedence and merging
@@ -189,6 +190,10 @@ A Bash deny or ask rule applies if **any** part of a compound command matches. A
 - `!pattern` in deny or ask carves an exception out of earlier relative rules **from the same file**.
 - A `Read` deny also blocks Edit and Write on that path, but not NotebookEdit.
 
+### Rules that are skipped when the file loads
+
+Tried on the SDK: anything that isn't `Tool` or `Tool(pattern)` exactly (`Bash(`, `Bash()`, text after the closing bracket), a tool name in lower case (`bash(x)`), `Bash(:*)`, an `mcp__` rule with brackets, and an allow rule with `*` in place of the tool. Unknown tool names such as `Foo(x)` are kept.
+
 ### Rules that are accepted but never do anything
 
 | Rule | Why |
@@ -198,7 +203,7 @@ A Bash deny or ask rule applies if **any** part of a compound command matches. A
 | `mcp__server__tool(...)` in a settings file | Skipped |
 | Allow rules such as `*`, `B*` or `mcp__*` | Skipped |
 | `Bash(command:...)`, `Read(file_path:...)` and similar | A tool's main field can't be matched this way |
-| Deny or ask on an unknown tool name | Matches nothing. Claude Code warns at startup, except for names containing `_` or `*` |
+| Deny or ask on an unknown tool name (not reported, because the tool can be newer than our list) | Matches nothing. Claude Code warns at startup, except for names containing `_` or `*` |
 
 ### When a deny rule covers an allow rule
 
@@ -388,5 +393,8 @@ Parser errors can also leak. YAML parsers often quote the source line in the mes
 | U18 | Whether `acceptEdits` counts as `permissions.defaultMode` in project settings. The docs say yes. The SDK's filter, described as the one Claude Code uses, drops it | Show it as used, with a note |
 | U19 | When a project sets `auto` or `bypassPermissions`, whether a mode from user settings applies instead, or none. The SDK's filter leaves none | Show the user value |
 | U20 | The full list of `env` variables a project can't set. The docs say "they include" | Use the documented names |
+| U21 | Whether hooks in agent and skill frontmatter without their required fields are skipped like those in settings files | Assume they are |
+
+**Wrong types:** of 230 settings with a documented simple type, the SDK drops the whole file for 167 when the type is wrong. Only those are reported. [settings-types.json](../src/core/registry/settings-types.json) lists them, and `tools/settings-check/types.mjs` makes that list.
 
 **Settled:** U2, U3 and U13, with [`resolveSettings()`](https://code.claude.com/docs/en/agent-sdk/typescript.md#resolvesettings) in the Agent SDK. It uses the same merge engine as Claude Code, but it is marked alpha. [tools/settings-check](../tools/settings-check/README.md) runs the comparison again. It covers user, project and local files, not managed ones.

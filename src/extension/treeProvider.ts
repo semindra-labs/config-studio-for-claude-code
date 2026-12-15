@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import type { TreeNode } from '../core/tree';
-import type { ConfigSnapshot } from '../core/types';
-import type { ConfigStore } from './store';
+import { toRange } from './convert';
+import { problemUri } from './decorations';
+import type { ConfigStore, State } from './store';
 
 /** Draws a tree. What it contains is decided in the core. */
 export class ConfigTreeProvider implements vscode.TreeDataProvider<TreeNode>, vscode.Disposable {
@@ -12,7 +13,7 @@ export class ConfigTreeProvider implements vscode.TreeDataProvider<TreeNode>, vs
 
   constructor(
     private readonly store: ConfigStore,
-    private readonly build: (snapshot: ConfigSnapshot) => TreeNode[],
+    private readonly build: (state: State) => TreeNode[],
   ) {
     this.subscription = store.onDidChange(() => void this.update());
   }
@@ -30,9 +31,9 @@ export class ConfigTreeProvider implements vscode.TreeDataProvider<TreeNode>, vs
     item.description = node.description ?? '';
     item.tooltip = node.tooltip ?? node.label;
     if (node.icon) item.iconPath = new vscode.ThemeIcon(node.icon);
+    if (node.problem) item.resourceUri = problemUri(node.id, node.problem);
     if (node.open) {
-      const { start, end } = node.open.range;
-      const selection = new vscode.Range(start.line, start.character, end.line, end.character);
+      const selection = toRange(node.open.range);
       item.command = {
         command: 'vscode.open',
         title: 'Open File',

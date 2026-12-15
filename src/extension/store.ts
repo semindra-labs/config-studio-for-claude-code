@@ -1,9 +1,10 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { findProblems } from '../core/check/problems';
 import { NodeFs } from '../core/fs';
-import { containsPath, pathKey, type Roots } from '../core/roots';
+import { containsPath, pathKey, type Platform, type Roots } from '../core/roots';
 import { scan } from '../core/scan';
-import type { ConfigSnapshot } from '../core/types';
+import type { ConfigSnapshot, Problem } from '../core/types';
 
 const DELAY_MS = 300;
 const NESTED_FILES = '**/{CLAUDE.md,CLAUDE.local.md,AGENTS.md,SKILL.md}';
@@ -11,6 +12,12 @@ const NESTED_FILES = '**/{CLAUDE.md,CLAUDE.local.md,AGENTS.md,SKILL.md}';
 const NESTED_EXCLUDE = '{**/node_modules/**,**/.git/**,**/.claude/worktrees/**}';
 const NESTED_LIMIT = 1000;
 const CLAUDE_FOLDERS = ['agents', 'skills', 'commands', 'rules'];
+
+export interface State {
+  snapshot: ConfigSnapshot;
+  problems: Problem[];
+  platform: Platform;
+}
 
 type Nested = { files: string[]; limited: boolean };
 
@@ -20,7 +27,7 @@ export class ConfigStore implements vscode.Disposable {
   /** A new scan is ready. Its content may be the same as before. */
   readonly onDidChange = this.changed.event;
 
-  private current: Promise<ConfigSnapshot> | undefined;
+  private current: Promise<State> | undefined;
   private timer: NodeJS.Timeout | undefined;
   private nested = new Map<string, Nested>();
   private watchers: vscode.Disposable[] = [];
@@ -34,6 +41,7 @@ export class ConfigStore implements vscode.Disposable {
   constructor(private readonly getRoots: () => Roots) {
     this.subscriptions = [
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.schedule()),
+      vscode.workspace.onDidGrantWorkspaceTrust(() => this.schedule()),
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration('configStudio')) this.schedule();
       }),
@@ -44,7 +52,7 @@ export class ConfigStore implements vscode.Disposable {
     ];
   }
 
-  get(): Promise<ConfigSnapshot> {
+  get(): Promise<State> {
     return this.current ?? this.rescan();
   }
 
@@ -64,7 +72,7 @@ export class ConfigStore implements vscode.Disposable {
   }
 
   /** One at a time, so an older scan never replaces a newer one. */
-  private rescan(): Promise<ConfigSnapshot> {
+  private rescan(): Promise<State> {
     const previous = this.current ?? Promise.resolve();
     const next = previous.then(
       () => this.scanNow(),
@@ -78,16 +86,18 @@ export class ConfigStore implements vscode.Disposable {
     return next;
   }
 
-  private async scanNow(): Promise<ConfigSnapshot> {
+  private async scanNow(): Promise<State> {
     const roots = this.getRoots();
     const folders = (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === 'file');
     // Watching starts before reading, so a change in between isn't missed.
     this.watch(roots, folders);
-    const snapshot = await scan(new NodeFs(), roots, folders.map((f) => f.uri.fsPath), (dir) => this.findNested(dir, roots));
+    const fs = new NodeFs();
+    const snapshot = await scan(fs, roots, folders.map((f) => f.uri.fsPath), (dir) => this.findNested(dir, roots));
     this.repoRoots = snapshot.projects.flatMap((p) => (p.repoRoot ? [p.repoRoot] : []));
     this.watch(roots, folders);
     this.usedFolders = foldersOf(snapshot, roots);
-    return snapshot;
+    const problems = await findProblems(snapshot, fs, roots, { lookUpPaths: vscode.workspace.isTrusted });
+    return { snapshot, problems, platform: roots.platform };
   }
 
   private async findNested(dir: string, roots: Roots): Promise<Nested> {

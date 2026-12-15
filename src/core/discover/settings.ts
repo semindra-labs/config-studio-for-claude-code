@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import { findWrongTypes } from '../check/valueTypes';
 import { parseJson, type ParsedDoc } from '../parse/json';
 import { effectiveEntries, getNode } from '../parse/node';
 import { Sensitive } from '../redact';
@@ -11,6 +12,11 @@ import { addHooks, addMcpServers, addPermissions, addPlugins, addSetting } from 
 export async function scanSettingsFile(ctx: ScanContext, layer: ConfigLayer, file: string, scope: Scope): Promise<void> {
   const loaded = await load(ctx, layer, { path: file, kind: 'settings', scope }, parseJson);
   if (!loaded) return;
+  for (const { node, message } of findWrongTypes(loaded.doc.valid ? loaded.doc.root : undefined)) {
+    loaded.file.issues.push({ code: 'wrong-type', message, range: loaded.doc.lines.range(node.start, node.end) });
+    // Managed files lose only the value.
+    if (scope !== 'managed') loaded.file.state = 'invalid';
+  }
   loaded.file.content = new Sensitive(loaded.doc);
   for (const entry of effectiveEntries(loaded.doc.root)) {
     const { key, value } = entry;

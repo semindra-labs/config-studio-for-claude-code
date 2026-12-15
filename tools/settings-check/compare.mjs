@@ -8,7 +8,7 @@ const core = (name) => createRequire(import.meta.url)(`../../out-test/src/core/$
 const { scan } = core('scan');
 const { NodeFs } = core('fs');
 const { resolveRoots } = core('roots');
-const { settingsLayers } = core('effective');
+const { settingsLayers } = core('session');
 const { mergeRules, mergeSettings } = core('merge');
 
 async function ours() {

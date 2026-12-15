@@ -1,3 +1,4 @@
+import { skippedReason } from './check/rules';
 import type { ParsedDoc } from './parse/json';
 import { effectiveEntries, getNode, toValue, type Entry, type ObjectNode, type ValueNode } from './parse/node';
 import { describeValue, maskText, maskValue, Sensitive } from './redact';
@@ -202,14 +203,16 @@ export function mergeRules(layers: readonly SettingsLayer[], trusted?: boolean):
       if (list?.kind !== 'array') continue;
       for (const node of list.items) {
         if (node.kind !== 'scalar' || typeof node.value !== 'string') continue;
-        const ignored = managedOnly && layer.scope !== 'managed';
+        const locked = managedOnly && layer.scope !== 'managed';
+        const skipped = skippedReason(node.value, behavior);
+        const ignored = locked || skipped !== undefined;
         const source: Source = {
           scope: layer.scope,
           file: layer.file,
           range: layer.doc.lines.range(node.start, node.end),
           text: maskText(node.value),
           state: ignored ? 'ignored' : 'used',
-          ...(ignored ? { reason: 'allowManagedPermissionRulesOnly is on, so only managed rules count.' } : {}),
+          ...(ignored ? { reason: skipped ?? 'allowManagedPermissionRulesOnly is on, so only managed rules count.' } : {}),
           ...(!ignored && behavior === 'allow' && layer.scope === 'project' && trusted === false ? { note: WAITS_FOR_TRUST } : {}),
         };
         const rule = known.get(node.value);

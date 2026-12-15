@@ -1,8 +1,9 @@
 import * as path from 'node:path';
 import { oneLine } from './discover/context';
-import { mergeRules, mergeSettings, type EffectiveRule, type EffectiveSetting, type SettingsLayer, type Source } from './merge';
+import type { EffectiveRule, EffectiveSetting, Source } from './merge';
 import { isRecognised } from './registry/settings';
-import { compare, group, location, projectNames, SCOPE_LABELS, SCOPE_ORDER, withIds, type TreeNode } from './tree';
+import { sessions, type Session } from './session';
+import { compare, group, location, projectNames, SCOPE_LABELS, withIds, type TreeNode } from './tree';
 import type { ConfigLayer, ConfigSnapshot, ProjectLayer, Scope, SourceFile } from './types';
 
 const BEHAVIORS = [
@@ -13,32 +14,21 @@ const BEHAVIORS = [
 
 /** The final value of each setting, where it comes from, and what it overrides. */
 export function buildEffective(snapshot: ConfigSnapshot): TreeNode[] {
-  const { shared, projects } = snapshot;
-  if (projects.length < 2) return sessionNodes('', shared, projects[0]);
+  const { projects } = snapshot;
+  const all = sessions(snapshot);
+  if (all.length < 2) return sessionNodes('', all[0]!);
   // Each folder has its own project files, so each has its own result.
   const names = projectNames(projects.map((p) => p.dir));
   return projects.flatMap((project, n) => {
-    const children = sessionNodes(`${project.dir}|`, shared, project);
+    const children = sessionNodes(`${project.dir}|`, all[n]!);
     return children.length ? [{ ...group(`project/${project.dir}`, names[n]!, 'folder', children), description: '', tooltip: project.dir }] : [];
   });
 }
 
-/** Settings files that load, strongest first. */
-export function settingsLayers(shared: ConfigLayer, project?: ProjectLayer): SettingsLayer[] {
-  const usable = [...shared.files, ...(project?.files ?? [])].filter((f) => f.kind === 'settings' && f.state === 'ok' && f.content);
-  return SCOPE_ORDER.flatMap((scope) => {
-    const files = usable.filter((f) => f.scope === scope);
-    // Managed files are listed in load order, where a later one wins. Local files are listed strongest first.
-    return (scope === 'managed' ? files.reverse() : files).map((f) => ({ scope, file: f.path, doc: f.content!.reveal() }));
-  });
-}
-
-function sessionNodes(prefix: string, shared: ConfigLayer, project?: ProjectLayer): TreeNode[] {
-  const layers = settingsLayers(shared, project);
-  const settings = [...mergeSettings(layers, project?.trusted), ...globalSettings(shared)].sort((a, b) => compare(a.path.join('.'), b.path.join('.')));
+function sessionNodes(prefix: string, session: Session): TreeNode[] {
+  const { shared, project, layers, rules, skipped } = session;
+  const settings = [...session.settings, ...globalSettings(shared)].sort((a, b) => compare(a.path.join('.'), b.path.join('.')));
   noteArtifact(settings);
-  const rules = mergeRules(layers, project?.trusted);
-  const skipped = [...shared.files, ...(project?.files ?? [])].filter((f) => f.kind === 'settings' && f.state !== 'ok');
 
   const nodes: TreeNode[] = skipped.map((file) => skippedNode(prefix, file));
   if (settings.length) nodes.push(group(`${prefix}settings`, 'Settings', 'settings-gear', withIds(`${prefix}settings`, settings, (s) => s.path.join('.'), settingNode)));
@@ -152,7 +142,7 @@ function notIncluded(prefix: string, project?: ProjectLayer): TreeNode {
     'Managed settings from the registry, macOS policy or a server',
     'Hooks, MCP servers, agents and skills. See Overview',
     'Defaults of settings that no file sets',
-    'Values of the wrong type. Claude Code skips a whole file that has one',
+    'Some values of the wrong type. Claude Code can skip a whole file that has one',
   ];
   if (!project) notes.unshift('Project and local settings, because no folder is open');
   const children = notes.map((label, n) => ({ id: `${prefix}notIncluded/${n}`, label }));

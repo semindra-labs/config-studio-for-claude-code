@@ -2,28 +2,44 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { buildEffective } from '../core/effective';
-import { buildOverview } from '../core/overview';
+import { buildSection, countItems, type Section } from '../core/overview';
 import { resolveRoots, type Roots } from '../core/roots';
 import { summarise } from '../core/scan';
+import { openSettingsFile, showEffectiveValue, validateAll } from './commands';
+import { ProblemDecorations } from './decorations';
+import { LensProvider } from './lensProvider';
+import { publishProblems } from './problems';
+import { createStatusItem } from './statusItem';
 import { ConfigStore } from './store';
 import { ConfigTreeProvider } from './treeProvider';
+
+const SECTIONS: Section[] = ['agents', 'skills', 'commands', 'hooks', 'mcp', 'permissions', 'files', 'memory', 'plugins'];
 
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel('Config Studio');
   const store = new ConfigStore(() => currentRoots(context));
-  const overview = new ConfigTreeProvider(store, buildOverview);
-  const effective = new ConfigTreeProvider(store, buildEffective);
+  context.subscriptions.push(output, store, new ProblemDecorations(), publishProblems(store), createStatusItem(store), new LensProvider(store));
+
+  for (const section of SECTIONS) {
+    const provider = new ConfigTreeProvider(store, ({ snapshot, problems }) => buildSection(section, snapshot, problems));
+    const view = vscode.window.createTreeView(`configStudio.${section}`, { treeDataProvider: provider, showCollapseAll: true });
+    const count = async () => {
+      const state = await store.get().catch(() => undefined);
+      view.description = state ? String(countItems(section, state.snapshot)) : '';
+    };
+    context.subscriptions.push(provider, view, store.onDidChange(() => void count()));
+  }
+  const effective = new ConfigTreeProvider(store, ({ snapshot }) => buildEffective(snapshot));
+  context.subscriptions.push(effective, vscode.window.createTreeView('configStudio.effective', { treeDataProvider: effective, showCollapseAll: true }));
+
   context.subscriptions.push(
-    output,
-    store,
-    overview,
-    effective,
-    vscode.window.createTreeView('configStudio.overview', { treeDataProvider: overview, showCollapseAll: true }),
-    vscode.window.createTreeView('configStudio.effective', { treeDataProvider: effective, showCollapseAll: true }),
     vscode.commands.registerCommand('configStudio.refresh', () => store.refresh()),
+    vscode.commands.registerCommand('configStudio.showEffectiveValue', (key?: unknown) => showEffectiveValue(store, typeof key === 'string' ? key : undefined)),
+    vscode.commands.registerCommand('configStudio.validateAll', () => validateAll(store)),
+    vscode.commands.registerCommand('configStudio.openSettingsFile', () => openSettingsFile(store)),
     vscode.commands.registerCommand('configStudio.showSummary', async () => {
       await store.refresh();
-      const snapshot = await store.get();
+      const { snapshot } = await store.get();
       output.clear();
       output.appendLine(summarise(snapshot));
       output.appendLine(`User configuration folder: ${currentRoots(context).configDir}`);
@@ -31,6 +47,8 @@ export function activate(context: vscode.ExtensionContext): void {
       output.show(true);
     }),
   );
+  // The Problems panel and CodeLens work without opening the sidebar.
+  store.get().catch(() => undefined);
 }
 
 function currentRoots(context: vscode.ExtensionContext): Roots {

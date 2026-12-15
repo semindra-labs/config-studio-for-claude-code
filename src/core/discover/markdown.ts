@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import { parseFrontmatter, type Frontmatter } from '../parse/frontmatter';
 import { getEntry, getNode, toValue } from '../parse/node';
 import { maskText, Sensitive } from '../redact';
-import type { ConfigItem, ConfigLayer, Range, Scope } from '../types';
+import type { ConfigItem, ConfigLayer, Range, Scope, Severity } from '../types';
 import { FILE_START, listFiles, load, oneLine, type Loaded, type LoadState, type ScanContext } from './context';
 import { addHooks } from './items';
 
@@ -19,14 +19,14 @@ export async function scanAgents(ctx: ScanContext, layer: ConfigLayer, dir: stri
 
 /** Claude Code's own rules for skipping an agent file. */
 function agentState(doc: Frontmatter, name: string | undefined): LoadState {
-  const ignored = (reason: string): LoadState => ({ status: 'ignored', reason });
+  const ignored = (reason: string, code?: string, severity: Severity = 'error'): LoadState => ({ status: 'ignored', reason, ...(code ? { issue: { code, severity } } : {}) });
   if (!doc.present) return ignored('It has no frontmatter starting on its first line, so Claude Code treats it as documentation.');
   if (!doc.valid) return ignored('Its frontmatter is not valid YAML.');
-  if (!name) return ignored('It has no "name", so Claude Code treats it as documentation.');
+  if (!name) return ignored('It has no "name", so Claude Code treats it as documentation.', 'missing-field', 'info');
   if (name.startsWith('-') || name.includes(':') || name.length > 256) {
-    return ignored('Its name is not allowed. A name can\'t start with "-", contain ":" or be longer than 256 characters.');
+    return ignored('Its name is not allowed. A name can\'t start with "-", contain ":" or be longer than 256 characters.', 'invalid-name');
   }
-  if (!fieldText(doc, 'description')) return ignored('It has no "description", which is required.');
+  if (!fieldText(doc, 'description')) return ignored('It has no "description", which is required.', 'missing-field');
   return { status: 'unknown' };
 }
 

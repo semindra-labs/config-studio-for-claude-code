@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import { isNetworkPath, type ReadFs } from '../fs';
 import type { ParsedDoc } from '../parse/json';
 import { samePath, type Roots } from '../roots';
-import type { ConfigLayer, FileKind, ItemStatus, Range, Scope, SourceFile } from '../types';
+import type { ConfigItem, ConfigLayer, FileKind, ItemStatus, Range, Scope, SourceFile } from '../types';
 
 export interface ScanContext {
   fs: ReadFs;
@@ -13,6 +13,7 @@ export interface ScanContext {
 export interface LoadState {
   status: ItemStatus;
   reason?: string;
+  issue?: ConfigItem['issue'];
 }
 
 export interface Loaded<T> {
