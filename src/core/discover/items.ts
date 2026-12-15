@@ -1,0 +1,114 @@
+import type { ParsedDoc } from '../parse/json';
+import { effectiveEntries, getNode, getString, toValue, type Entry, type ValueNode } from '../parse/node';
+import { describeValue, maskText, maskUrl, maskValue, Sensitive } from '../redact';
+import { isRecognised } from '../registry/settings';
+import type { ConfigItem, ConfigLayer, Scope } from '../types';
+import { jsonState, oneLine, type Loaded, type LoadState } from './context';
+
+const BEHAVIORS = ['allow', 'ask', 'deny'] as const;
+
+export function addSetting(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>, entry: Entry, keyPath: string[]): void {
+  const name = keyPath.join('.');
+  layer.items.push({
+    kind: 'setting',
+    name,
+    detail: oneLine(describeValue(entry.value, keyPath)),
+    origin: { scope: file.scope, file: file.path, range: doc.lines.range(entry.keyStart, entry.keyEnd) },
+    ...jsonState(file),
+    recognised: isRecognised(name) || (keyPath[0] === 'env' && keyPath.length > 1),
+    raw: new Sensitive(toValue(entry.value)),
+  });
+}
+
+export function addPermissions(layer: ConfigLayer, loaded: Loaded<ParsedDoc>, permissions: ValueNode): void {
+  const { file, doc } = loaded;
+  for (const entry of effectiveEntries(permissions)) {
+    const behavior = BEHAVIORS.find((b) => b === entry.key);
+    if (!behavior || entry.value.kind !== 'array') {
+      addSetting(layer, loaded, entry, ['permissions', entry.key]);
+      continue;
+    }
+    for (const rule of entry.value.items) {
+      if (rule.kind !== 'scalar' || typeof rule.value !== 'string') continue;
+      layer.items.push({
+        kind: 'permission',
+        // An approved command is saved word for word, so a rule can hold a token.
+        name: maskText(rule.value),
+        behavior,
+        origin: { scope: file.scope, file: file.path, range: doc.lines.range(rule.start, rule.end) },
+        ...jsonState(file),
+        raw: new Sensitive(rule.value),
+      });
+    }
+  }
+}
+
+/** For settings files, and for the frontmatter of agents and skills, which has the same shape. */
+export function addHooks(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>, hooks: ValueNode, state: LoadState): void {
+  for (const event of effectiveEntries(hooks)) {
+    if (event.value.kind !== 'array') continue;
+    for (const group of event.value.items) {
+      const matcher = getString(group, 'matcher');
+      const handlers = getNode(group, 'hooks');
+      if (handlers?.kind !== 'array') continue;
+      for (const handler of handlers.items) {
+        if (handler.kind !== 'object') continue;
+        layer.items.push({
+          kind: 'hook',
+          name: matcher ? `${event.key} (${matcher})` : event.key,
+          event: event.key,
+          detail: describeHandler(handler),
+          origin: { scope: file.scope, file: file.path, range: doc.lines.range(handler.start, handler.end) },
+          ...state,
+          raw: new Sensitive(toValue(handler)),
+        });
+      }
+    }
+  }
+}
+
+function describeHandler(handler: ValueNode): string {
+  const type = getString(handler, 'type') ?? 'unknown type';
+  const command = getString(handler, 'command');
+  if (command !== undefined) {
+    const args = getNode(handler, 'args');
+    const safe = args ? maskValue(args, []) : [];
+    const extra = Array.isArray(safe) ? safe.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))) : [];
+    return oneLine([maskText(command), ...extra].join(' '));
+  }
+  const url = getString(handler, 'url');
+  if (url !== undefined) return maskUrl(url);
+  const tool = getString(handler, 'tool');
+  if (tool !== undefined) return `${getString(handler, 'server') ?? '?'}: ${tool}`;
+  const prompt = getString(handler, 'prompt');
+  return prompt === undefined ? type : oneLine(`${type}: ${maskText(prompt)}`);
+}
+
+export function addMcpServers(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>, servers: ValueNode | undefined, scope: Scope): void {
+  for (const entry of effectiveEntries(servers)) {
+    const item: ConfigItem = {
+      kind: 'mcpServer',
+      name: entry.key,
+      detail: describeServer(entry.value),
+      origin: { scope, file: file.path, range: doc.lines.range(entry.keyStart, entry.keyEnd) },
+      ...jsonState(file),
+      raw: new Sensitive(toValue(entry.value)),
+    };
+    if (item.status === 'unknown' && getNode(entry.value, 'url') && !getString(entry.value, 'type')) {
+      item.status = 'ignored';
+      item.reason = 'It has a "url" but no "type", so Claude Code skips it. Add "type": "http", "sse" or "ws".';
+    }
+    layer.items.push(item);
+  }
+}
+
+function describeServer(server: ValueNode): string {
+  const url = getString(server, 'url');
+  const type = getString(server, 'type') ?? (url === undefined ? 'stdio' : 'no type');
+  if (url !== undefined) return `${type} ${maskUrl(url)}`;
+  const args = getNode(server, 'args');
+  const count = args?.kind === 'array' ? args.items.length : 0;
+  // Arguments often hold tokens, so only their number is shown.
+  const suffix = count ? ` (${count} argument${count === 1 ? '' : 's'} hidden)` : '';
+  return oneLine(`${type} ${maskText(getString(server, 'command') ?? '')}`) + suffix;
+}

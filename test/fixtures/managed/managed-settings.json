@@ -1,0 +1,10 @@
+{
+  "cleanupPeriodDays": 14,
+  "permissions": {
+    "deny": ["Bash(git push *)"],
+    "disableBypassPermissionsMode": "disable"
+  },
+  "managedMcpServers": {
+    "company-docs": { "type": "http", "url": "https://docs.example.com/mcp", "headers": { "X-Key": "CANARY-managed-header" } }
+  }
+}

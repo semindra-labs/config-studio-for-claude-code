@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "search": { "type": "http", "url": "https://project.example.com/mcp" },
+    "missing-type": { "url": "https://broken.example.com/mcp" }
+  }
+}

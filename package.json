@@ -1,0 +1,73 @@
+{
+  "name": "claude-config-studio",
+  "displayName": "Config Studio for Claude Code",
+  "description": "See all your Claude Code configuration in one place: what is active, where it comes from, and what is wrong with it.",
+  "version": "0.0.1",
+  "private": true,
+  "publisher": "semindra-labs",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "claude",
+    "claude code",
+    "settings",
+    "permissions",
+    "hooks",
+    "mcp"
+  ],
+  "main": "./dist/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [],
+  "capabilities": {
+    "virtualWorkspaces": false,
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Configuration files are shown, but paths written inside them are not looked up."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "configStudio.showSummary",
+        "title": "Show Configuration Summary",
+        "category": "Config Studio"
+      }
+    ],
+    "configuration": {
+      "title": "Config Studio for Claude Code",
+      "properties": {
+        "configStudio.configDir": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Absolute path of your Claude Code configuration folder, if it isn't `~/.claude`. Leave empty to use the `CLAUDE_CONFIG_DIR` environment variable, then `~/.claude`."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "build": "npm run typecheck && node scripts/build.js",
+    "fixtures": "node scripts/fixtures.js .fixtures",
+    "dev:fixtures": "npm run build && npm run fixtures",
+    "pretest": "node scripts/clean.js out-test && tsc -p tsconfig.test.json",
+    "test": "node --test \"out-test/test/**/*.test.js\""
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "1.90",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "opus",
+  "cleanupPeriodDays": 30,
+  "someBrandNewSetting": true,
+  "apiKeyHelper": "get-key --token CANARY-helper-token",
+  "env": {
+    "ANTHROPIC_AUTH_TOKEN": "CANARY-env-token",
+    "DISABLE_AUTO_COMPACT": "1"
+  },
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(git push origin main)",
+      "Bash(curl -H \"Authorization: Bearer CANARY-bearer\" https://api.example.com)"
+    ],
+    "deny": ["Read(./.env)"]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["~/format.js", "--api-key", "CANARY-hook-arg"] },
+          { "type": "http", "url": "https://user:CANARY-userinfo@hooks.example.com/CANARY-path?key=CANARY-query", "headers": { "X-Api-Key": "CANARY-hook-header" } }
+        ]
+      }
+    ]
+  }
+}

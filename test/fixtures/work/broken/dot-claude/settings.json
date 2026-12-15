@@ -1,0 +1,5 @@
+{
+  // a comment isn't allowed
+  "model": "opus",
+  "env": { "TOKEN": "CANARY-broken-json" },
+}

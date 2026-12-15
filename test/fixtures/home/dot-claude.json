@@ -1,0 +1,17 @@
+{
+  "oauthAccount": { "emailAddress": "CANARY-account@example.com" },
+  "autoConnectIde": true,
+  "mcpServers": {
+    "search": { "type": "http", "url": "https://mcp.example.com/mcp", "headers": { "Authorization": "Bearer CANARY-mcp-header" } }
+  },
+  "projects": {
+    "__FIXTURES__/work/shop": {
+      "hasTrustDialogAccepted": true,
+      "history": ["CANARY-history"],
+      "mcpServers": {
+        "database": { "command": "db-server", "args": ["--password", "CANARY-mcp-arg"], "env": { "DB_URL": "CANARY-mcp-env" } }
+      }
+    },
+    "__FIXTURES__/work/other": { "mcpServers": { "not-this-project": { "command": "nope" } } }
+  }
+}

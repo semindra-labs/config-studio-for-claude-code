@@ -1,0 +1,101 @@
+import * as path from 'node:path';
+import { parseJson, type ParsedDoc } from '../parse/json';
+import { effectiveEntries, getNode } from '../parse/node';
+import { keyScope } from '../registry/settings';
+import { pathKey, samePath } from '../roots';
+import type { ConfigLayer, Scope } from '../types';
+import { isUserConfigParent, jsonState, load, resolveWritten, type Loaded, type ScanContext } from './context';
+import { addHooks, addMcpServers, addPermissions, addSetting } from './items';
+
+export async function scanSettingsFile(ctx: ScanContext, layer: ConfigLayer, file: string, scope: Scope): Promise<void> {
+  const loaded = await load(ctx, layer, { path: file, kind: 'settings', scope }, parseJson);
+  if (!loaded) return;
+  for (const entry of effectiveEntries(loaded.doc.root)) {
+    const { key, value } = entry;
+    if (key === '$schema') continue;
+    if (key === 'permissions' && value.kind === 'object') addPermissions(layer, loaded, value);
+    else if (key === 'hooks' && value.kind === 'object') addHooks(layer, loaded, value, jsonState(loaded.file));
+    else if (key === 'env' && value.kind === 'object') {
+      for (const variable of effectiveEntries(value)) addSetting(layer, loaded, variable, ['env', variable.key]);
+    } else if (key === 'managedMcpServers' && scope === 'managed') addMcpServers(layer, loaded, value, scope);
+    else addSetting(layer, loaded, entry, [key]);
+  }
+}
+
+/** `.mcp.json` and `managed-mcp.json`. */
+async function scanMcpFile(ctx: ScanContext, layer: ConfigLayer, file: string, scope: Scope): Promise<void> {
+  const loaded = await load(ctx, layer, { path: file, kind: 'mcp', scope }, parseJson);
+  if (loaded) addMcpServers(layer, loaded, getNode(loaded.doc.root, 'mcpServers'), scope);
+}
+
+/** `~/.claude.json`. It also holds account details, so only the keys named here are ever listed. */
+export async function scanGlobalConfig(ctx: ScanContext, layer: ConfigLayer): Promise<Loaded<ParsedDoc> | undefined> {
+  const loaded = await load(ctx, layer, { path: ctx.roots.globalConfigFile, kind: 'globalConfig', scope: 'user' }, parseJson);
+  if (!loaded) return undefined;
+  addMcpServers(layer, loaded, getNode(loaded.doc.root, 'mcpServers'), 'user');
+  for (const entry of effectiveEntries(loaded.doc.root)) {
+    if (keyScope(entry.key) === 'globalConfig') addSetting(layer, loaded, entry, [entry.key]);
+  }
+  return loaded;
+}
+
+/** Servers added with `claude mcp add` for this project only. They are stored in `~/.claude.json`. */
+export function addLocalMcpServers(ctx: ScanContext, layer: ConfigLayer, global: Loaded<ParsedDoc>, dirs: string[]): void {
+  const wanted = new Set(dirs.map((d) => pathKey(d, ctx.roots.platform)));
+  for (const project of effectiveEntries(getNode(global.doc.root, 'projects'))) {
+    if (wanted.has(pathKey(project.key, ctx.roots.platform))) {
+      addMcpServers(layer, global, getNode(project.value, 'mcpServers'), 'local');
+    }
+  }
+}
+
+export async function scanManagedSettings(ctx: ScanContext, layer: ConfigLayer): Promise<void> {
+  const dir = ctx.roots.managedDir;
+  await scanSettingsFile(ctx, layer, path.join(dir, 'managed-settings.json'), 'managed');
+  const dropIns = path.join(dir, 'managed-settings.d');
+  for (const entry of await ctx.fs.readDir(dropIns)) {
+    if (entry.kind === 'file' && entry.name.endsWith('.json') && !entry.name.startsWith('.')) {
+      await scanSettingsFile(ctx, layer, path.join(dropIns, entry.name), 'managed');
+    }
+  }
+  await scanMcpFile(ctx, layer, path.join(dir, 'managed-mcp.json'), 'managed');
+}
+
+export async function scanProjectSettings(ctx: ScanContext, layer: ConfigLayer, dir: string, repoRoot?: string): Promise<void> {
+  // In the home folder, .claude/settings.json is the user file and is already listed.
+  if (!isUserConfigParent(dir, ctx.roots)) {
+    await scanSettingsFile(ctx, layer, path.join(dir, '.claude', 'settings.json'), 'project');
+  }
+  for (const folder of await localSettingsFolders(ctx, dir, repoRoot)) {
+    await scanSettingsFile(ctx, layer, path.join(folder, '.claude', 'settings.local.json'), 'local');
+  }
+  await scanMcpFile(ctx, layer, path.join(dir, '.mcp.json'), 'project');
+}
+
+/**
+ * Where settings.local.json is read from, strongest first. On macOS and Linux that is the repository
+ * root, then the start folder for files left by older versions. On Windows it is the start folder.
+ */
+async function localSettingsFolders(ctx: ScanContext, dir: string, repoRoot?: string): Promise<string[]> {
+  const { platform, home } = ctx.roots;
+  if (platform === 'win32' || !repoRoot) return [dir];
+  const root = await mainCheckout(ctx, repoRoot);
+  if (samePath(root, home, platform) || samePath(root, dir, platform)) return [dir];
+  for (const owned of [root, path.join(root, '.git'), path.join(root, '.claude')]) {
+    if ((await ctx.fs.kind(owned)) !== 'missing' && !(await ctx.fs.isOwned(owned))) return [dir];
+  }
+  return [root, dir];
+}
+
+/** For a git worktree, the checkout it was made from. Read from git's own files; git is never run. */
+async function mainCheckout(ctx: ScanContext, repoRoot: string): Promise<string> {
+  const gitFile = path.join(repoRoot, '.git');
+  if ((await ctx.fs.kind(gitFile)) !== 'file') return repoRoot;
+  const pointer = await ctx.fs.readText(gitFile);
+  const written = pointer.ok ? /^gitdir:\s*(.+?)\s*$/m.exec(pointer.text)?.[1] : undefined;
+  const gitDir = written && resolveWritten(repoRoot, written);
+  if (!gitDir) return repoRoot;
+  const common = await ctx.fs.readText(path.join(gitDir, 'commondir'));
+  const commonDir = common.ok ? resolveWritten(gitDir, common.text.trim()) : undefined;
+  return commonDir && path.basename(commonDir) === '.git' ? path.dirname(commonDir) : repoRoot;
+}
