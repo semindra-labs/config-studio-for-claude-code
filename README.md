@@ -87,7 +87,7 @@ You need Node.js 20 or later.
 npm install
 npm test
 npm run package
-code --install-extension claude-config-studio.vsix
+code --install-extension config-studio-for-claude-code.vsix
 ```
 
 To try it on made-up configuration, open this folder in VS Code, press `F5` and choose **Config Studio: fixtures**.

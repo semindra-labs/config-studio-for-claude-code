@@ -1,11 +1,19 @@
 {
-  "name": "claude-config-studio",
+  "name": "config-studio-for-claude-code",
   "displayName": "Config Studio for Claude Code",
   "description": "See all your Claude Code configuration in one place: what is active, where it comes from, and what is wrong with it.",
   "version": "0.1.0",
   "private": true,
   "publisher": "semindra-labs",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/semindra-labs/config-studio-for-claude-code.git"
+  },
+  "bugs": {
+    "url": "https://github.com/semindra-labs/config-studio-for-claude-code/issues"
+  },
+  "homepage": "https://github.com/semindra-labs/config-studio-for-claude-code#readme",
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -143,7 +151,7 @@
     "dev:fixtures": "npm run build && npm run fixtures",
     "pretest": "node scripts/clean.js out-test && tsc -p tsconfig.test.json",
     "test": "node --test \"out-test/test/**/*.test.js\"",
-    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --out claude-config-studio.vsix"
+    "package": "npm run build && vsce package --no-dependencies --out config-studio-for-claude-code.vsix"
   },
   "dependencies": {
     "jsonc-parser": "^3.3.1",
