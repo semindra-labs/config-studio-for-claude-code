@@ -1,26 +1,30 @@
 import * as vscode from 'vscode';
-import { buildOverview, type OverviewNode } from '../core/overview';
+import type { TreeNode } from '../core/tree';
+import type { ConfigSnapshot } from '../core/types';
 import type { ConfigStore } from './store';
 
-/** Draws the Overview tree. What it contains is decided in the core. */
-export class OverviewProvider implements vscode.TreeDataProvider<OverviewNode>, vscode.Disposable {
+/** Draws a tree. What it contains is decided in the core. */
+export class ConfigTreeProvider implements vscode.TreeDataProvider<TreeNode>, vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
   private shown: string | undefined;
   private readonly subscription: vscode.Disposable;
 
-  constructor(private readonly store: ConfigStore) {
+  constructor(
+    private readonly store: ConfigStore,
+    private readonly build: (snapshot: ConfigSnapshot) => TreeNode[],
+  ) {
     this.subscription = store.onDidChange(() => void this.update());
   }
 
-  async getChildren(node?: OverviewNode): Promise<OverviewNode[]> {
+  async getChildren(node?: TreeNode): Promise<TreeNode[]> {
     if (node) return node.children ?? [];
     const nodes = await this.load();
     this.shown = JSON.stringify(nodes);
     return nodes;
   }
 
-  getTreeItem(node: OverviewNode): vscode.TreeItem {
+  getTreeItem(node: TreeNode): vscode.TreeItem {
     const item = new vscode.TreeItem(node.label, node.children ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
     item.id = node.id;
     item.description = node.description ?? '';
@@ -43,9 +47,9 @@ export class OverviewProvider implements vscode.TreeDataProvider<OverviewNode>, 
     if (this.shown !== undefined && JSON.stringify(await this.load()) !== this.shown) this.changed.fire();
   }
 
-  private async load(): Promise<OverviewNode[]> {
+  private async load(): Promise<TreeNode[]> {
     try {
-      return buildOverview(await this.store.get());
+      return this.build(await this.store.get());
     } catch {
       // The error isn't shown or logged: it could quote a file.
       return [{ id: 'failed', label: 'The configuration could not be read. Try Refresh.', icon: 'error' }];

@@ -48,6 +48,11 @@
           "id": "configStudio.overview",
           "name": "Overview",
           "icon": "media/view.svg"
+        },
+        {
+          "id": "configStudio.effective",
+          "name": "Effective Config",
+          "icon": "media/view.svg"
         }
       ]
     },
@@ -55,13 +60,17 @@
       {
         "view": "configStudio.overview",
         "contents": "No Claude Code configuration found.\n[Refresh](command:configStudio.refresh)"
+      },
+      {
+        "view": "configStudio.effective",
+        "contents": "No Claude Code settings found.\n[Refresh](command:configStudio.refresh)"
       }
     ],
     "menus": {
       "view/title": [
         {
           "command": "configStudio.refresh",
-          "when": "view == configStudio.overview",
+          "when": "view =~ /^configStudio\\./",
           "group": "navigation"
         }
       ]

@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { parseJson, type ParsedDoc } from '../parse/json';
 import { effectiveEntries, getNode } from '../parse/node';
+import { Sensitive } from '../redact';
 import { keyScope } from '../registry/settings';
 import { pathKey, samePath } from '../roots';
 import type { ConfigLayer, Scope } from '../types';
@@ -10,6 +11,7 @@ import { addHooks, addMcpServers, addPermissions, addPlugins, addSetting } from 
 export async function scanSettingsFile(ctx: ScanContext, layer: ConfigLayer, file: string, scope: Scope): Promise<void> {
   const loaded = await load(ctx, layer, { path: file, kind: 'settings', scope }, parseJson);
   if (!loaded) return;
+  loaded.file.content = new Sensitive(loaded.doc);
   for (const entry of effectiveEntries(loaded.doc.root)) {
     const { key, value } = entry;
     if (key === '$schema') continue;
@@ -48,6 +50,22 @@ export function addLocalMcpServers(ctx: ScanContext, layer: ConfigLayer, global:
       addMcpServers(layer, global, getNode(project.value, 'mcpServers'), 'local');
     }
   }
+}
+
+/**
+ * Whether the user accepted Claude Code's trust question for this folder. It is stored under the
+ * repository root, or the start folder outside a repository. Trusting a parent folder doesn't count.
+ */
+export async function readTrust(ctx: ScanContext, global: Loaded<ParsedDoc>, dir: string, repoRoot?: string): Promise<boolean | undefined> {
+  const { platform, home } = ctx.roots;
+  const folder = repoRoot ? await mainCheckout(ctx, repoRoot) : dir;
+  // In the home folder, trust lasts for one session and isn't saved.
+  if (global.file.state !== 'ok' || samePath(folder, home, platform)) return undefined;
+  const entry = effectiveEntries(getNode(global.doc.root, 'projects')).filter((p) => pathKey(p.key, platform) === pathKey(folder, platform));
+  return entry.some((p) => {
+    const accepted = getNode(p.value, 'hasTrustDialogAccepted');
+    return accepted?.kind === 'scalar' && accepted.value === true;
+  });
 }
 
 export async function scanManagedSettings(ctx: ScanContext, layer: ConfigLayer): Promise<void> {

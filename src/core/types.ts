@@ -1,3 +1,4 @@
+import type { ParsedDoc } from './parse/json';
 import type { Sensitive } from './redact';
 
 /** Zero-based, like VS Code. */
@@ -74,6 +75,8 @@ export interface SourceFile {
   path: string;
   state: FileState;
   issues: ParseIssue[];
+  /** Settings files only: the parsed file, for merging. Never show or log it. */
+  content?: Sensitive<ParsedDoc>;
 }
 
 /** Everything found for one scan. User and managed items appear once; project items are per start folder. */
@@ -91,6 +94,8 @@ export interface ProjectLayer extends ConfigLayer {
   /** The folder a Claude Code session would start in. */
   dir: string;
   repoRoot?: string;
+  /** Whether this folder is trusted in Claude Code, which is separate from VS Code. undefined when that can't be told. */
+  trusted?: boolean;
   /** True when there were too many files in subfolders to list them all. */
   nestedLimited?: boolean;
 }

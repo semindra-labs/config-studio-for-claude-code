@@ -1,5 +1,6 @@
 {
   "model": "sonnet",
+  "env": { "CLAUDE_CONFIG_DIR": "/somewhere/else", "NODE_ENV": "development" },
   "permissions": {
     "allow": ["Bash(npm test)", "Edit(/src/**)"],
     "ask": ["Bash(npm publish *)"]

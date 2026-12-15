@@ -2,22 +2,23 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { buildOverview, type OverviewNode } from '../../src/core/overview';
+import { buildOverview } from '../../src/core/overview';
 import { scan } from '../../src/core/scan';
+import type { TreeNode } from '../../src/core/tree';
 import type { ConfigSnapshot } from '../../src/core/types';
 import { find, fixtureDir, GuardedFs, names, ofKind, tempDir, testRoots, writeFiles } from '../helpers';
 
-function flatten(nodes: OverviewNode[]): OverviewNode[] {
+function flatten(nodes: TreeNode[]): TreeNode[] {
   return nodes.flatMap((n) => [n, ...flatten(n.children ?? [])]);
 }
 
-function child(nodes: OverviewNode[] | undefined, label: string): OverviewNode {
+function child(nodes: TreeNode[] | undefined, label: string): TreeNode {
   const node = nodes?.find((n) => n.label === label);
   if (!node) throw new Error(`No "${label}" in: ${nodes?.map((n) => n.label).join(', ')}`);
   return node;
 }
 
-function rows(node: OverviewNode): string[] {
+function rows(node: TreeNode): string[] {
   return (node.children ?? []).map((n) => `${n.label} | ${n.description}`);
 }
 

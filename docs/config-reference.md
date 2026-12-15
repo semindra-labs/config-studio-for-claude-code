@@ -3,7 +3,7 @@
 What Config Studio needs to know about where Claude Code keeps its configuration, and how it combines it.
 
 - **Checked:** 2026-12-15, against the official docs at `code.claude.com/docs`. The newest version in the changelog was 2.1.347.
-- **Method:** documentation only. Nothing here was tested against a running Claude Code.
+- **Method:** documentation, plus the settings merge in the Claude Agent SDK 0.3.347 (marked "SDK check"). Nothing here was tested against a running Claude Code.
 - **Markers:** statements are documented unless marked **[U1]**, **[U2]** and so on. Those point to [Unconfirmed](#14-unconfirmed), which also says what we do about each one.
 
 Contents: [1 Settings files](#1-settings-files) · [2 Precedence and merging](#2-precedence-and-merging) · [3 Known keys](#3-known-keys-and-where-they-work) · [4 Managed settings](#4-managed-settings) · [5 Permissions](#5-permissions) · [6 Hooks](#6-hooks) · [7 MCP servers](#7-mcp-servers) · [8 Agents](#8-agents) · [9 Skills](#9-skills) · [10 Commands](#10-commands) · [11 CLAUDE.md](#11-claudemd-rules-and-agentsmd) · [12 Trust](#12-workspace-trust-in-claude-code) · [13 Secrets](#13-where-secrets-can-appear) · [14 Unconfirmed](#14-unconfirmed)
@@ -29,7 +29,7 @@ Source: [Settings files and precedence](https://code.claude.com/docs/en/settings
 - **Exceptions that use the start directory:** outside a repository, when the repository root is the home directory, or when the root, `.git` or `.claude` isn't owned by the user.
 - A local file left in the start directory by versions before 2.1.211 is still read. The root file wins on the same key, and permission rules from both apply.
 
-**Format:** strict JSON. Comments and trailing commas are errors. Byte order marks and repeated keys aren't covered **[U13]**. The result of a problem depends on what is wrong ([source](https://code.claude.com/docs/en/settings.md#fix-a-broken-settings-file)):
+**Format:** strict JSON. Comments and trailing commas are errors. A byte order mark is accepted, and the last repeated key counts (SDK check, U13). The result of a problem depends on what is wrong ([source](https://code.claude.com/docs/en/settings.md#fix-a-broken-settings-file)):
 
 | Problem | What Claude Code does |
 | :- | :- |
@@ -48,11 +48,11 @@ Config Studio can't see command-line flags or the environment a session was star
 | Value | How it combines |
 | :- | :- |
 | Single values | Highest scope that sets it wins |
-| Lists | Combined across all scopes **[U2]** |
+| Lists | Combined across all scopes, weakest file first. Repeated plain values are dropped, repeated objects are kept (SDK check, U2) |
 | `env` | Per variable, highest scope wins |
 | `enabledPlugins` | Per plugin ID, highest scope wins ([source](https://code.claude.com/docs/en/plugins/loading.md#find-where-a-plugin-is-enabled)) |
 | `hooks` | Entries from all scopes run. An identical handler in several settings files runs once |
-| Other nested objects | Assumed to merge key by key **[U3]** |
+| Other nested objects | Merge key by key, at every depth (SDK check, U3) |
 
 ### Keys with their own merge rule
 
@@ -76,8 +76,8 @@ Source: [Exceptions to managed settings precedence](https://code.claude.com/docs
 | `permissions.blockReadsOutsideWorkingDirectories`, `permissions.blockWritesOutsideWorkingDirectories` | `true` | Any scope |
 | `enableArtifact` | `false` (also `disableArtifact: true`) | Any scope |
 | `permissions.denyInsteadOfPrompting`, `autoMode.classifyAllShell` | `true` | User |
-| `remoteControlAtStartup` | `false` | Project, local |
-| `crossSessionInbound` | The stricter of `accept` < `hold` < `refuse` | Project, local |
+| `remoteControlAtStartup` | `false`. A project or local `true` is ignored | Project, local |
+| `crossSessionInbound` | The stricter of `accept` < `hold` < `refuse`. A looser project or local value is ignored | Project, local |
 | `useAutoModeDuringPlan`, `syncClaudeAiSkills`, `syncClaudeAiPlugins` | `false` | User, local, managed |
 | `maxEffortLevel` | Lower cap | Any scope |
 
@@ -85,6 +85,7 @@ Source: [Exceptions to managed settings precedence](https://code.claude.com/docs
 
 - `permissions.defaultMode` set to `auto` or `bypassPermissions` in project or local settings. Sessions started by the Claude Code VS Code extension ignore project and local values of this key altogether ([source](https://code.claude.com/docs/en/settings-reference.md#permissions-defaultmode)).
 - Some `env` variables in project or local settings, including `CLAUDE_CONFIG_DIR`, `HOME`, most `OTEL_*` exporter variables and sign-in variables ([full list](https://code.claude.com/docs/en/settings-reference.md#variables-claude-code-ignores-in-env)).
+- Project `acceptEdits`, possibly **[U18]**.
 - Any key placed in a file outside its allowed scope ([section 3](#3-known-keys-and-where-they-work)).
 
 ## 3. Known keys and where they work
@@ -371,8 +372,6 @@ Parser errors can also leak. YAML parsers often quote the source line in the mes
 | # | Question | What we do |
 | :- | :- | :- |
 | U1 | The docs say `CLAUDE_CONFIG_DIR` moves settings, history, plugins and `.claude.json`. They don't name agents, skills, commands, rules or `CLAUDE.md` | Assume it moves everything under `~/.claude` |
-| U2 | Order and duplicate handling when lists merge across scopes. Only documented for managed drop-ins | Remove exact duplicates and keep every source |
-| U3 | Whether nested objects without their own entry merge key by key across user, project and local. Documented for managed drop-ins and for specific keys | Merge key by key, and label it as assumed |
 | U4 | The format of `remote-settings.json`. The docs call it a cached copy of the server settings | Accept a plain settings object only. Otherwise show it as "present, not read" |
 | U5 | No official test for "this deny covers that allow" | Report only provable cases. Stay quiet if a `!` rule could apply |
 | U6 | No official way to find a script inside a shell command | Check only clear paths. Skip anything with unresolved variables, pipes or substitutions |
@@ -382,10 +381,12 @@ Parser errors can also leak. YAML parsers often quote the source line in the mes
 | U10 | Order between user and project commands with the same name | Say personal wins, and label it as likely |
 | U11 | Whether `.mcp.json` is also looked up in parent folders | Read the start directory only |
 | U12 | Which folder Claude Code uses as the start directory in a multi-root VS Code window | Treat each workspace folder as its own project |
-| U13 | Handling of a byte order mark, or of a repeated key in one JSON object | Accept the mark. Use the last repeated key and report a warning |
 | U14 | Whether `Read` and `Edit` path rules ignore case on Windows | Compare with case, so we report less rather than wrongly |
 | U15 | Whether Claude Code accepts frontmatter that strict YAML rejects, such as `description: Use when: x` or `paths: *.ts` without quotes | Report it as invalid YAML, with the fix (add quotes) |
 | U16 | Whether project commands are also looked up in parent folders, like skills | Look them up the same way as skills |
 | U17 | Whether project agents are looked up in parent folders outside a git repository | Read the start directory only |
+| U18 | Whether `acceptEdits` counts as `permissions.defaultMode` in project settings. The docs say yes. The SDK's filter, described as the one Claude Code uses, drops it | Show it as used, with a note |
+| U19 | When a project sets `auto` or `bypassPermissions`, whether a mode from user settings applies instead, or none. The SDK's filter leaves none | Show the user value |
+| U20 | The full list of `env` variables a project can't set. The docs say "they include" | Use the documented names |
 
-U2, U3 and U13 can be checked with [`resolveSettings()`](https://code.claude.com/docs/en/agent-sdk/typescript.md#resolvesettings) in the Agent SDK. It uses the same merge engine as Claude Code, but it is marked alpha and also reads the machine's real managed policy.
+**Settled:** U2, U3 and U13, with [`resolveSettings()`](https://code.claude.com/docs/en/agent-sdk/typescript.md#resolvesettings) in the Agent SDK. It uses the same merge engine as Claude Code, but it is marked alpha. [tools/settings-check](../tools/settings-check/README.md) runs the comparison again. It covers user, project and local files, not managed ones.

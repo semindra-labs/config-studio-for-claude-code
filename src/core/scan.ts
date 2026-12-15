@@ -3,7 +3,7 @@ import { emptyLayer, findRepoRoot, isUserConfigParent, parentsOf, type ScanConte
 import { scanAgents, scanCommands, scanSkills } from './discover/markdown';
 import { scanProjectMemory, scanSharedMemory } from './discover/memory';
 import { scanNested } from './discover/nested';
-import { addLocalMcpServers, scanGlobalConfig, scanManagedSettings, scanProjectSettings, scanSettingsFile } from './discover/settings';
+import { addLocalMcpServers, readTrust, scanGlobalConfig, scanManagedSettings, scanProjectSettings, scanSettingsFile } from './discover/settings';
 import type { ReadFs } from './fs';
 import type { Roots } from './roots';
 import type { ConfigLayer, ConfigSnapshot, ItemKind, ProjectLayer, Scope } from './types';
@@ -31,7 +31,11 @@ export async function scan(fs: ReadFs, roots: Roots, projectDirs: readonly strin
     const repoRoot = await findRepoRoot(ctx, dir);
     if (repoRoot) layer.repoRoot = repoRoot;
     await scanProjectSettings(ctx, layer, dir, repoRoot);
-    if (global) addLocalMcpServers(ctx, layer, global, repoRoot ? [dir, repoRoot] : [dir]);
+    if (global) {
+      addLocalMcpServers(ctx, layer, global, repoRoot ? [dir, repoRoot] : [dir]);
+      const trusted = await readTrust(ctx, global, dir, repoRoot);
+      if (trusted !== undefined) layer.trusted = trusted;
+    }
     // Closest folder first: when two agents share a name, the closest one wins.
     for (const folder of repoRoot ? parentsOf(dir, roots, repoRoot) : [dir]) {
       if (!isUserConfigParent(folder, roots)) await scanClaudeFolder(ctx, layer, path.join(folder, '.claude'), 'project');

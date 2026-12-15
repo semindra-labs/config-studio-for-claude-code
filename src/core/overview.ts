@@ -1,21 +1,8 @@
 import * as path from 'node:path';
 import { oneLine } from './discover/context';
 import { KIND_LABELS } from './scan';
-import type { ConfigItem, ConfigLayer, ConfigSnapshot, ItemKind, Range, Scope, SourceFile } from './types';
-
-/** One row of the Overview tree. Every text is safe to show. */
-export interface OverviewNode {
-  /** Stable between refreshes, so VS Code keeps rows expanded. */
-  id: string;
-  label: string;
-  description?: string;
-  /** Plain text. */
-  tooltip?: string;
-  /** A codicon name. */
-  icon?: string;
-  open?: { file: string; range: Range };
-  children?: OverviewNode[];
-}
+import { compare, group, location, projectNames, SCOPE_LABELS, SCOPE_ORDER, withIds, type TreeNode } from './tree';
+import type { ConfigItem, ConfigLayer, ConfigSnapshot, ItemKind, Scope, SourceFile } from './types';
 
 const ICONS: Record<ItemKind, string> = {
   setting: 'settings-gear',
@@ -29,8 +16,6 @@ const ICONS: Record<ItemKind, string> = {
   plugin: 'extensions',
 };
 
-export const SCOPE_LABELS: Record<Scope, string> = { managed: 'Managed', local: 'Local', project: 'Project', user: 'User' };
-const SCOPE_ORDER: Scope[] = ['managed', 'local', 'project', 'user'];
 const BEHAVIORS = [
   ['deny', 'Deny'],
   ['ask', 'Ask'],
@@ -46,9 +31,9 @@ interface Found<T> {
 }
 
 /** Groups everything by type. Says what exists and where, not which one wins. */
-export function buildOverview(snapshot: ConfigSnapshot): OverviewNode[] {
+export function buildOverview(snapshot: ConfigSnapshot): TreeNode[] {
   const items = collect(snapshot, (l) => l.items, (i) => [i.kind, i.origin.file, JSON.stringify(i.origin.range), i.name, i.onDemand]);
-  const groups: OverviewNode[] = [];
+  const groups: TreeNode[] = [];
   for (const kind of Object.keys(KIND_LABELS) as ItemKind[]) {
     const ofKind = items.filter((f) => f.value.kind === kind);
     if (ofKind.length) groups.push(kindGroup(kind, ofKind));
@@ -60,7 +45,7 @@ export function buildOverview(snapshot: ConfigSnapshot): OverviewNode[] {
   return groups;
 }
 
-function kindGroup(kind: ItemKind, items: Found<ConfigItem>[]): OverviewNode {
+function kindGroup(kind: ItemKind, items: Found<ConfigItem>[]): TreeNode {
   const nodes = (id: string, list: Found<ConfigItem>[]) =>
     withIds(id, list, ({ value: i }) => [i.origin.scope, i.origin.file, i.onDemand ?? '', i.name].join('|'), itemNode);
   const label = KIND_LABELS[kind];
@@ -87,7 +72,7 @@ function kindGroup(kind: ItemKind, items: Found<ConfigItem>[]): OverviewNode {
   return result;
 }
 
-function itemNode(id: string, found: Found<ConfigItem>): OverviewNode {
+function itemNode(id: string, found: Found<ConfigItem>): TreeNode {
   const { value: item, projects, dir } = found;
   const ignored = item.status === 'ignored';
   const unrecognised = item.recognised === false;
@@ -123,7 +108,7 @@ function rowName(item: ConfigItem): string {
   return item.name === item.event ? 'Always' : item.name.slice(item.event.length + 2, -1);
 }
 
-function fileNode(id: string, { value: file, projects }: Found<SourceFile>): OverviewNode {
+function fileNode(id: string, { value: file, projects }: Found<SourceFile>): TreeNode {
   const first = file.issues[0];
   const range = first?.range ?? { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
   const scope = scopeText(file.scope, projects);
@@ -137,22 +122,14 @@ function fileNode(id: string, { value: file, projects }: Found<SourceFile>): Ove
   };
 }
 
-function notIncluded(snapshot: ConfigSnapshot): OverviewNode {
+function notIncluded(snapshot: ConfigSnapshot): TreeNode {
   const notes = ['The contents of plugins', 'Managed settings from the registry, macOS policy or a server', 'Command line options of a running session'];
   if (snapshot.projects.some((p) => p.nestedLimited)) notes.push('Some CLAUDE.md files and skills in subfolders, because there are too many');
   return { ...group('notIncluded', 'Not included', 'info', notes.map((label, n) => ({ id: `notIncluded/${n}`, label }))), description: '' };
 }
 
-function group(id: string, label: string, icon: string | undefined, children: OverviewNode[]): OverviewNode {
-  return { id, label, description: String(children.length), ...(icon ? { icon } : {}), children };
-}
-
 function scopeText(scope: Scope, projects: string[]): string {
   return projects.length ? `${SCOPE_LABELS[scope]} (${projects.join(', ')})` : SCOPE_LABELS[scope];
-}
-
-function location(file: string, range: Range): string {
-  return `${file}:${range.start.line + 1}`;
 }
 
 /** Lists everything once. Two open folders of one repository share the files of their parents. */
@@ -177,28 +154,6 @@ function collect<T>(snapshot: ConfigSnapshot, pick: (layer: ConfigLayer) => T[],
   return result;
 }
 
-function projectNames(dirs: string[]): string[] {
-  const short = dirs.map((d) => path.basename(d) || d);
-  return short.map((name, n) => (short.filter((s) => s === name).length > 1 ? dirs[n]! : name));
-}
-
-function withIds<T>(prefix: string, list: T[], key: (value: T) => string, build: (id: string, value: T) => OverviewNode): OverviewNode[] {
-  const used = new Map<string, number>();
-  return list.map((value) => {
-    const base = `${prefix}/${key(value)}`;
-    const count = used.get(base) ?? 0;
-    used.set(base, count + 1);
-    return build(`${base}#${count}`, value);
-  });
-}
-
 function byScope(a: Found<ConfigItem>, b: Found<ConfigItem>): number {
   return SCOPE_ORDER.indexOf(a.value.origin.scope) - SCOPE_ORDER.indexOf(b.value.origin.scope);
-}
-
-/** Not localeCompare: the order must not depend on the machine's language. */
-function compare(a: string, b: string): number {
-  const x = a.toLowerCase();
-  const y = b.toLowerCase();
-  return x < y ? -1 : x > y ? 1 : 0;
 }
