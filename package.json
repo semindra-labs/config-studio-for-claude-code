@@ -49,97 +49,21 @@
     "views": {
       "configStudio": [
         {
-          "id": "configStudio.agents",
-          "name": "Agents",
+          "id": "configStudio.overview",
+          "name": "Overview",
           "icon": "media/view.svg"
-        },
-        {
-          "id": "configStudio.skills",
-          "name": "Skills",
-          "icon": "media/view.svg"
-        },
-        {
-          "id": "configStudio.commands",
-          "name": "Commands",
-          "icon": "media/view.svg",
-          "visibility": "collapsed"
-        },
-        {
-          "id": "configStudio.hooks",
-          "name": "Hooks",
-          "icon": "media/view.svg"
-        },
-        {
-          "id": "configStudio.mcp",
-          "name": "MCP Servers",
-          "icon": "media/view.svg"
-        },
-        {
-          "id": "configStudio.permissions",
-          "name": "Permissions",
-          "icon": "media/view.svg"
-        },
-        {
-          "id": "configStudio.files",
-          "name": "Settings Files",
-          "icon": "media/view.svg"
-        },
-        {
-          "id": "configStudio.memory",
-          "name": "Instructions",
-          "icon": "media/view.svg",
-          "visibility": "collapsed"
-        },
-        {
-          "id": "configStudio.plugins",
-          "name": "Plugins",
-          "icon": "media/view.svg",
-          "visibility": "collapsed"
         },
         {
           "id": "configStudio.effective",
           "name": "Effective Config",
-          "icon": "media/view.svg",
-          "visibility": "collapsed"
+          "icon": "media/view.svg"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "configStudio.agents",
-        "contents": "No agents found."
-      },
-      {
-        "view": "configStudio.skills",
-        "contents": "No skills found."
-      },
-      {
-        "view": "configStudio.commands",
-        "contents": "No command files found."
-      },
-      {
-        "view": "configStudio.hooks",
-        "contents": "No hooks found."
-      },
-      {
-        "view": "configStudio.mcp",
-        "contents": "No MCP servers found."
-      },
-      {
-        "view": "configStudio.permissions",
-        "contents": "No permission rules found."
-      },
-      {
-        "view": "configStudio.files",
-        "contents": "No Claude Code settings files found.\n[Refresh](command:configStudio.refresh)"
-      },
-      {
-        "view": "configStudio.memory",
-        "contents": "No CLAUDE.md or rule files found."
-      },
-      {
-        "view": "configStudio.plugins",
-        "contents": "No plugins are named in settings files."
+        "view": "configStudio.overview",
+        "contents": "No Claude Code configuration found.\n[Refresh](command:configStudio.refresh)"
       },
       {
         "view": "configStudio.effective",
@@ -150,12 +74,12 @@
       "view/title": [
         {
           "command": "configStudio.showEffectiveValue",
-          "when": "view == configStudio.effective || view == configStudio.files",
+          "when": "view == configStudio.effective",
           "group": "navigation@1"
         },
         {
           "command": "configStudio.validateAll",
-          "when": "view == configStudio.files",
+          "when": "view == configStudio.overview",
           "group": "navigation@2"
         },
         {

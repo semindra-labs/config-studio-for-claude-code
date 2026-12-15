@@ -33,19 +33,40 @@ interface Found<T> {
 
 export type Section = 'agents' | 'skills' | 'commands' | 'hooks' | 'mcp' | 'permissions' | 'files' | 'memory' | 'plugins';
 
-const SECTIONS: Record<Section, { kind: ItemKind; files: FileKind[] }> = {
-  agents: { kind: 'agent', files: ['agent'] },
-  skills: { kind: 'skill', files: ['skill'] },
-  commands: { kind: 'command', files: ['command'] },
-  hooks: { kind: 'hook', files: [] },
-  mcp: { kind: 'mcpServer', files: ['mcp'] },
-  permissions: { kind: 'permission', files: [] },
-  files: { kind: 'setting', files: ['settings', 'globalConfig'] },
-  memory: { kind: 'memory', files: ['memory'] },
-  plugins: { kind: 'plugin', files: [] },
+/** In the order they are listed. */
+const SECTIONS: Record<Section, { label: string; kind: ItemKind; files: FileKind[] }> = {
+  files: { label: 'Settings files', kind: 'setting', files: ['settings', 'globalConfig'] },
+  permissions: { label: 'Permission rules', kind: 'permission', files: [] },
+  hooks: { label: 'Hooks', kind: 'hook', files: [] },
+  mcp: { label: 'MCP servers', kind: 'mcpServer', files: ['mcp'] },
+  agents: { label: 'Agents', kind: 'agent', files: ['agent'] },
+  skills: { label: 'Skills', kind: 'skill', files: ['skill'] },
+  commands: { label: 'Commands', kind: 'command', files: ['command'] },
+  memory: { label: 'CLAUDE.md and rules', kind: 'memory', files: ['memory'] },
+  plugins: { label: 'Plugins', kind: 'plugin', files: [] },
 };
 
-/** The rows of one sidebar section. Says what exists and where, and marks what is wrong. */
+/**
+ * One group for each type. They are rows of one tree because VS Code doesn't show icons on the headers of
+ * separate sidebar sections.
+ */
+export function buildOverview(snapshot: ConfigSnapshot, problems: readonly Problem[]): TreeNode[] {
+  const groups = (Object.keys(SECTIONS) as Section[]).flatMap((section) => {
+    const rows = buildSection(section, snapshot, problems);
+    if (!rows.length) return [];
+    const { label, kind } = SECTIONS[section];
+    const node = marked({ ...group(`section/${section}`, label, ICONS[kind], rows), description: String(countItems(section, snapshot)) });
+    return [kind === 'plugin' ? { ...node, tooltip: 'Plugins named in settings files. What a plugin contains is not listed.' } : node];
+  });
+  const context: Context = { byFile: groupByFile(problems) };
+  const bad = collect(snapshot, (l) => l.files, (f) => [f.path]).filter((f) => mark(context.byFile.get(f.value.path) ?? []).problem);
+  if (bad.length) groups.push(group('problems', 'Files with problems', 'warning', withIds('problems', bad, (f) => f.value.path, (id, f) => fileNode(id, f, context))));
+  // With nothing found, the view shows its welcome text instead.
+  if (groups.length) groups.push(notIncluded());
+  return groups;
+}
+
+/** The rows of one type. Says what exists and where, and marks what is wrong. */
 export function buildSection(section: Section, snapshot: ConfigSnapshot, problems: readonly Problem[]): TreeNode[] {
   const { kind, files: fileKinds } = SECTIONS[section];
   const all = collect(snapshot, (l) => l.items, (i) => [i.kind, i.origin.file, JSON.stringify(i.origin.range), i.name, i.onDemand]);
@@ -63,7 +84,6 @@ export function buildSection(section: Section, snapshot: ConfigSnapshot, problem
   if (rows.length && (section === 'memory' || section === 'skills') && snapshot.projects.some((p) => p.nestedLimited)) {
     rows.push({ id: `${section}/limited`, label: 'Some subfolders are not listed', description: 'too many files', icon: 'info' });
   }
-  if (rows.length && section === 'files') rows.push(notIncluded());
   return rows;
 }
 
@@ -184,13 +204,13 @@ function matcherText(item: ConfigItem): string | undefined {
 
 function fileNode(id: string, { value: file, projects }: Found<SourceFile>, context: Context): TreeNode {
   const problems = context.byFile.get(file.path) ?? [];
-  const first = file.state === 'ok' ? undefined : file.issues[0];
+  const first = problems.find((p) => p.severity === 'error') ?? problems[0];
   const range = first?.range ?? { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
   const scope = scopeText(file.scope, projects);
   return {
     id,
     label: path.basename(file.path),
-    description: [scope, first && (file.kind === 'settings' && file.scope !== 'managed' ? 'skipped' : 'has errors')].filter(Boolean).join(' · '),
+    description: [scope, file.state !== 'ok' && (file.kind === 'settings' && file.scope !== 'managed' ? 'skipped' : 'has errors')].filter(Boolean).join(' · '),
     tooltip: [`${scope}: ${file.path}`, ...problems.map((p) => `Line ${p.range.start.line + 1}. ${problemLine(p)}`)].join('\n'),
     icon: file.scope === 'managed' ? 'lock' : 'json',
     open: { file: file.path, range },

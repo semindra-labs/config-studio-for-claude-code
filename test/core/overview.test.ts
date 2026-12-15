@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { findProblems } from '../../src/core/check/problems';
-import { buildSection, countItems, type Section } from '../../src/core/overview';
+import { buildOverview, buildSection, countItems, type Section } from '../../src/core/overview';
 import { scan } from '../../src/core/scan';
 import type { TreeNode } from '../../src/core/tree';
 import type { ConfigSnapshot, Problem } from '../../src/core/types';
@@ -53,6 +53,16 @@ describe('overview of the fixtures', () => {
   });
   after(() => fixtures.remove());
 
+  test('one group for each type, each with an icon', () => {
+    const groups = buildOverview(both, [{ file: both.shared.files[0]!.path, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, severity: 'warning', code: 'x', message: 'x' }]);
+    assert.deepEqual(
+      groups.map((n) => `${n.label} ${n.icon}`),
+      ['Settings files settings-gear', 'Permission rules shield', 'Hooks zap', 'MCP servers plug', 'Agents hubot', 'Skills mortar-board', 'Commands terminal', 'CLAUDE.md and rules book', 'Plugins extensions', 'Files with problems warning', 'Not included info'],
+    );
+    const ids = flatten(groups).map((n) => n.id);
+    assert.equal(new Set(ids).size, ids.length);
+  });
+
   test('each section counts what it lists', () => {
     for (const name of SECTIONS) assert.ok(section(name, shop).children!.length, name);
     assert.equal(countItems('agents', shop), section('agents', shop).children!.length);
@@ -62,7 +72,7 @@ describe('overview of the fixtures', () => {
 
   test('settings sit below their file, strongest file first', () => {
     const files = section('files', shop);
-    assert.deepEqual(rows(files).slice(0, -1), [
+    assert.deepEqual(rows(files), [
       'managed-settings.json | Managed',
       '10-retention.json | Managed',
       'settings.local.json | Local',
@@ -107,8 +117,9 @@ describe('overview of the fixtures', () => {
     assert.ok(!flatten(everything(shop)).some((n) => n.label === 'api-helper'));
   });
 
-  test('files with problems open at the problem', () => {
-    const settings = section('files', both).children!.find((n) => n.description === 'Project (broken) · skipped')!;
+  test('files with problems open at the problem', async () => {
+    const problems = await findProblems(both, new GuardedFs(fixtures.dir), testRoots(fixtures.dir), { lookUpPaths: true });
+    const settings = section('files', both, problems).children!.find((n) => n.description === 'Project (broken) · skipped')!;
     assert.equal(settings.open!.range.start.line, 1);
   });
 
@@ -157,7 +168,7 @@ async function scanFiles(files: Record<string, string>, starts: string[], limite
 }
 
 test('with nothing found the tree is empty, so the welcome text shows', async () => {
-  assert.deepEqual(everything(await scanFiles({ 'p/x.txt': '' }, ['p'])), []);
+  assert.deepEqual(buildOverview(await scanFiles({ 'p/x.txt': '' }, ['p']), []), []);
 });
 
 test('two open folders of one repository list a shared file once', async () => {

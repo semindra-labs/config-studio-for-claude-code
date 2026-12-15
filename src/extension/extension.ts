@@ -2,7 +2,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { buildEffective } from '../core/effective';
-import { buildSection, countItems, type Section } from '../core/overview';
+import { buildOverview } from '../core/overview';
 import { resolveRoots, type Roots } from '../core/roots';
 import { summarise } from '../core/scan';
 import { openSettingsFile, showEffectiveValue, validateAll } from './commands';
@@ -13,24 +13,19 @@ import { createStatusItem } from './statusItem';
 import { ConfigStore } from './store';
 import { ConfigTreeProvider } from './treeProvider';
 
-const SECTIONS: Section[] = ['agents', 'skills', 'commands', 'hooks', 'mcp', 'permissions', 'files', 'memory', 'plugins'];
-
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel('Config Studio');
   const store = new ConfigStore(() => currentRoots(context));
   context.subscriptions.push(output, store, new ProblemDecorations(), publishProblems(store), createStatusItem(store), new LensProvider(store));
 
-  for (const section of SECTIONS) {
-    const provider = new ConfigTreeProvider(store, ({ snapshot, problems }) => buildSection(section, snapshot, problems));
-    const view = vscode.window.createTreeView(`configStudio.${section}`, { treeDataProvider: provider, showCollapseAll: true });
-    const count = async () => {
-      const state = await store.get().catch(() => undefined);
-      view.description = state ? String(countItems(section, state.snapshot)) : '';
-    };
-    context.subscriptions.push(provider, view, store.onDidChange(() => void count()));
-  }
+  const overview = new ConfigTreeProvider(store, ({ snapshot, problems }) => buildOverview(snapshot, problems));
   const effective = new ConfigTreeProvider(store, ({ snapshot }) => buildEffective(snapshot));
-  context.subscriptions.push(effective, vscode.window.createTreeView('configStudio.effective', { treeDataProvider: effective, showCollapseAll: true }));
+  context.subscriptions.push(
+    overview,
+    effective,
+    vscode.window.createTreeView('configStudio.overview', { treeDataProvider: overview, showCollapseAll: true }),
+    vscode.window.createTreeView('configStudio.effective', { treeDataProvider: effective, showCollapseAll: true }),
+  );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('configStudio.refresh', () => store.refresh()),
