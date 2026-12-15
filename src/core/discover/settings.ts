@@ -4,7 +4,8 @@ import { parseJson, type ParsedDoc } from '../parse/json';
 import { effectiveEntries, getNode } from '../parse/node';
 import { Sensitive } from '../redact';
 import { keyScope } from '../registry/settings';
-import { pathKey, samePath } from '../roots';
+import type { ReadFs } from '../fs';
+import { pathKey, samePath, type Roots } from '../roots';
 import type { ConfigLayer, Scope } from '../types';
 import { isUserConfigParent, jsonState, load, resolveWritten, type Loaded, type ScanContext } from './context';
 import { addHooks, addMcpServers, addPermissions, addPlugins, addSetting } from './items';
@@ -95,6 +96,13 @@ export async function scanProjectSettings(ctx: ScanContext, layer: ConfigLayer, 
     await scanSettingsFile(ctx, layer, path.join(folder, '.claude', 'settings.local.json'), 'local');
   }
   await scanMcpFile(ctx, layer, path.join(dir, '.mcp.json'), 'project');
+}
+
+/** The settings file to write to. undefined when the folder has none of its own, as in the home folder. */
+export async function settingsFileFor(fs: ReadFs, roots: Roots, scope: 'project' | 'local', dir: string, repoRoot?: string): Promise<string | undefined> {
+  if (scope === 'project') return isUserConfigParent(dir, roots) ? undefined : path.join(dir, '.claude', 'settings.json');
+  const [folder] = await localSettingsFolders({ fs, roots }, dir, repoRoot);
+  return folder && path.join(folder, '.claude', 'settings.local.json');
 }
 
 /**

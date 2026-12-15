@@ -31,11 +31,13 @@ test('nothing can run a command or use the network', () => {
   }
 });
 
-test('only core/fs.ts touches the disk, and only to read', () => {
+test('only core/fs.ts reads the disk, and only core/edit/writer.ts writes to it', () => {
   const allowed = path.join(REPO, 'src', 'core', 'fs.ts');
+  const writer = path.join(REPO, 'src', 'core', 'edit', 'writer.ts');
   for (const file of sources(path.join(REPO, 'src'))) {
     const usesDisk = imports(file).some((name) => name === 'fs' || name.startsWith('fs/'));
-    assert.equal(usesDisk && file !== allowed, false, file);
+    assert.equal(usesDisk && file !== allowed && file !== writer, false, file);
+    if (imports(file).some((name) => name.endsWith('/writer'))) assert.equal(path.basename(file), 'editing.ts');
     assert.ok(!/workspace\.fs|WorkspaceEdit/.test(fs.readFileSync(file, 'utf8')), file);
   }
   const statement = /import \{([^}]+)\} from 'node:fs\/promises'/.exec(fs.readFileSync(allowed, 'utf8'));

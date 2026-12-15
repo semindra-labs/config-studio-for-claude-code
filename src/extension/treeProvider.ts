@@ -31,6 +31,7 @@ export class ConfigTreeProvider implements vscode.TreeDataProvider<TreeNode>, vs
     item.description = node.description ?? '';
     item.tooltip = node.tooltip ?? node.label;
     if (node.icon) item.iconPath = new vscode.ThemeIcon(node.icon);
+    if (node.edit) item.contextValue = `configStudio.edit.${node.edit}`;
     if (node.problem) item.resourceUri = problemUri(node.id, node.problem);
     if (node.open) {
       const selection = toRange(node.open.range);

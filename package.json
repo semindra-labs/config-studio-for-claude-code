@@ -2,7 +2,7 @@
   "name": "config-studio-for-claude-code",
   "displayName": "Config Studio for Claude Code",
   "description": "See all your Claude Code configuration in one place: what is active, where it comes from, and what is wrong with it.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "publisher": "semindra-labs",
   "license": "MIT",
@@ -41,7 +41,7 @@
     "virtualWorkspaces": false,
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Configuration files are shown and checked, but paths written inside them, such as hook scripts, are not looked up."
+      "description": "Configuration files are shown and checked, but can't be changed, and paths written inside them, such as hook scripts, are not looked up."
     }
   },
   "contributes": {
@@ -81,6 +81,11 @@
     "menus": {
       "view/title": [
         {
+          "command": "configStudio.addRule",
+          "when": "view == configStudio.overview",
+          "group": "navigation@0"
+        },
+        {
           "command": "configStudio.showEffectiveValue",
           "when": "view == configStudio.effective",
           "group": "navigation@1"
@@ -94,6 +99,19 @@
           "command": "configStudio.refresh",
           "when": "view =~ /^configStudio\\./",
           "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "configStudio.removeItem",
+          "when": "viewItem =~ /^configStudio\\.edit\\./",
+          "group": "7_modification"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "configStudio.removeItem",
+          "when": "false"
         }
       ]
     },
@@ -125,6 +143,26 @@
         "command": "configStudio.showSummary",
         "title": "Show Configuration Summary",
         "category": "Config Studio"
+      },
+      {
+        "command": "configStudio.addRule",
+        "title": "Add Permission Rule...",
+        "category": "Config Studio",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(add)"
+      },
+      {
+        "command": "configStudio.restoreBackup",
+        "title": "Restore Backup...",
+        "category": "Config Studio",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "configStudio.removeItem",
+        "title": "Remove...",
+        "category": "Config Studio",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(trash)"
       }
     ],
     "configuration": {

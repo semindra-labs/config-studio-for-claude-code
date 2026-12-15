@@ -4,7 +4,7 @@ See all your Claude Code configuration in one place: what is set, which file win
 
 Claude Code reads settings, permission rules, hooks, MCP servers, agents, skills and instructions from many files in several places. Config Studio finds them, shows how they combine, and points out mistakes.
 
-> **Read-only and private.** Config Studio never changes your configuration, never runs anything it finds there, and makes no network requests. [Details below](#privacy-and-safety).
+> **Careful and private.** Config Studio changes a settings file only after you see the difference and choose **Apply**, and it keeps a backup. It never runs anything it finds, and makes no network requests. [Details below](#privacy-and-safety).
 
 This is an independent project. It isn't made or endorsed by Anthropic.
 
@@ -42,6 +42,16 @@ Settings that Config Studio doesn't know are marked "unrecognised", not reported
 
 **Lines above values.** In a settings file, a line above a value says when another file overrides it, or when it is ignored. Click the line to see every level that can set the value.
 
+## Making changes
+
+- **Add a rule:** run **Add Permission Rule...** or click **+** in Overview.
+- **Remove** a rule, setting or hook: right-click it in Overview.
+- **Quick fixes:** on a problem in a settings file, press `Ctrl+.` (`Cmd+.` on macOS) to remove a trailing comma, a rule, a setting or a hook, or to move a setting to your User settings.
+
+Every change works the same way: you see a preview, choose **Apply**, and a backup is saved first. If the file changed in the meantime, nothing is written. **Restore Backup...** brings back an earlier version. The last 20 backups of each file are kept.
+
+Config Studio changes only `settings.json` and `settings.local.json`. It doesn't change managed settings, `~/.claude.json`, agents or skills.
+
 ## Commands
 
 Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS) and type **Config Studio**.
@@ -51,6 +61,8 @@ Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS) and type **
 | Show Effective Value for Key... | Find a setting and see where its value comes from |
 | Validate All Configuration | Check everything again and open the Problems panel |
 | Open Settings File for Scope... | Open a managed, local, project or user settings file |
+| Add Permission Rule... | Add an allow, ask or deny rule to a settings file |
+| Restore Backup... | Bring back a settings file as it was before a change |
 | Show Configuration Summary | Print counts and files with errors to the Output panel |
 | Refresh | Read all files again. Most changes are picked up by themselves |
 
@@ -66,10 +78,10 @@ There are no default keyboard shortcuts. You can add your own in Keyboard Shortc
 ## Privacy and safety
 
 - **Nothing leaves your machine.** There are no network requests and no telemetry.
-- **Nothing is changed.** Config Studio has no code that writes files.
+- **Nothing is changed without you.** Each change needs your **Apply**. Backups are full copies, so they can hold secrets. They stay on this machine, in the extension's own storage folder.
 - **Nothing is run.** Hooks, MCP servers and other commands are only read as text.
-- **Secrets are masked.** `env` values, headers and anything that looks like a token show as `••••••` in lists, problems and messages, and are never logged. Masking is a best effort: a secret in an unusual place can be missed, so look before you share a screenshot. The files themselves open as they are.
-- **Restricted Mode.** Until you trust a folder in VS Code, Config Studio shows and checks its files, but doesn't look up the hook scripts they name.
+- **Secrets are masked.** `env` values, headers and anything that looks like a token show as `••••••` in lists, problems, previews and messages, and are never logged. Masking is a best effort: a secret in an unusual place can be missed, so look before you share a screenshot. The files themselves open as they are.
+- **Restricted Mode.** Until you trust a folder in VS Code, Config Studio shows and checks its files, but doesn't change them or look up the hook scripts they name.
 
 ## What it can't see
 

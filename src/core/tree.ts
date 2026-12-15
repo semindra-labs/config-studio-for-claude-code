@@ -15,6 +15,8 @@ export interface TreeNode {
   /** The worst problem at this place or in a row below it. */
   problem?: 'error' | 'warning';
   children?: TreeNode[];
+  /** What can be removed at `open`. Not set for files that Config Studio doesn't change. */
+  edit?: 'rule' | 'setting' | 'hook';
 }
 
 export const SCOPE_LABELS: Record<Scope, string> = { managed: 'Managed', local: 'Local', project: 'Project', user: 'User' };

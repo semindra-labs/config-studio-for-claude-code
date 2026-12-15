@@ -189,8 +189,17 @@ function itemNode(id: string, found: Found<ConfigItem>, context: Context, showSc
     tooltip: [oneLine(item.name), item.detail, ...notes, `${scope}: ${location(item.origin.file, item.origin.range)}`].filter(Boolean).join('\n'),
     icon: ignored ? 'circle-slash' : unrecognised ? 'question' : ICONS[item.kind],
     open: { file: item.origin.file, range: item.origin.range },
+    ...editable(item),
     ...mark(problems),
   };
+}
+
+function editable(item: ConfigItem): Pick<TreeNode, 'edit'> {
+  const kinds: Partial<Record<ItemKind, TreeNode['edit']>> = { permission: 'rule', setting: 'setting', hook: 'hook' };
+  const edit = kinds[item.kind];
+  const brokenFile = item.status === 'ignored' && !item.issue;
+  const inSettings = /^settings(\.local)?\.json$/.test(path.basename(item.origin.file));
+  return edit && inSettings && !brokenFile && item.origin.scope !== 'managed' ? { edit } : {};
 }
 
 /** A hook shows its event as the name, and its matcher after it. */
