@@ -26,11 +26,11 @@ export class ConfigTreeProvider implements vscode.TreeDataProvider<TreeNode>, vs
   }
 
   getTreeItem(node: TreeNode): vscode.TreeItem {
-    const item = new vscode.TreeItem(node.label, node.children ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
+    const item = new vscode.TreeItem(node.label, state(node));
     item.id = node.id;
     item.description = node.description ?? '';
     item.tooltip = node.tooltip ?? node.label;
-    if (node.icon) item.iconPath = new vscode.ThemeIcon(node.icon);
+    if (node.icon) item.iconPath = new vscode.ThemeIcon(node.icon, iconColor(node.icon));
     if (node.edit) item.contextValue = `configStudio.edit.${node.edit}`;
     if (node.form) item.contextValue = 'configStudio.form';
     if (node.add) item.contextValue = `configStudio.add.${node.add}`;
@@ -63,4 +63,13 @@ export class ConfigTreeProvider implements vscode.TreeDataProvider<TreeNode>, vs
   dispose(): void {
     vscode.Disposable.from(this.subscription, this.changed).dispose();
   }
+}
+
+function state(node: TreeNode): vscode.TreeItemCollapsibleState {
+  if (!node.children) return vscode.TreeItemCollapsibleState.None;
+  return node.expanded ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
+}
+
+function iconColor(icon: string): vscode.ThemeColor | undefined {
+  return icon === 'error' || icon === 'warning' ? new vscode.ThemeColor(`list.${icon}Foreground`) : undefined;
 }

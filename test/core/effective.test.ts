@@ -152,8 +152,8 @@ test('mixed types fall back to the strongest value', async () => {
 test('an invalid file counts for nothing, and the view says so', async () => {
   const snapshot = await load({ user: { model: 'u' }, project: '{ "model": "p", }' });
   const nodes = buildEffective(snapshot);
-  assert.match(nodes[0]!.label, /^settings\.json is skipped$/);
-  assert.equal(find(nodes, 'model').description, 'u · User');
+  assert.match(nodes[0]!.label, /^Project settings are skipped$/);
+  assert.equal(find(nodes, 'model: u').description, 'from User');
 });
 
 async function rulesOf(files: Files): Promise<EffectiveRule[]> {
@@ -197,18 +197,19 @@ test('the fixtures: values, sources, order and no secrets', async () => {
   try {
     const dirs = ['shop', 'broken'].map((n) => path.join(fixtures.dir, 'work', n));
     const one = buildEffective(await scan(new GuardedFs(fixtures.dir), testRoots(fixtures.dir), dirs.slice(0, 1)));
-    assert.deepEqual(one.map((n) => n.label), ['Settings', 'Permission rules', 'Not included']);
-    const model = find(one, 'model');
-    assert.equal(model.description, 'haiku · Local, overrides Project, User');
+    assert.deepEqual(one.map((n) => n.label), ['Settings', 'Permission rules']);
+    assert.equal(one[0]!.expanded, true);
+    const model = find(one, 'model: haiku');
+    assert.equal(model.description, 'from Local, overrides 2');
     assert.deepEqual(model.children!.map((n) => [n.label, n.description]), [
       ['Local', 'haiku · used · settings.local.json'],
       ['Project', 'sonnet · overridden · settings.json'],
       ['User', 'opus · overridden · settings.json'],
     ]);
-    assert.equal(find(one, 'cleanupPeriodDays').description, '7 · Managed, overrides another Managed file, User');
-    assert.equal(find(one, 'env.CLAUDE_CONFIG_DIR').description, 'not applied · Project');
-    assert.equal(find(one, 'someBrandNewSetting').description, 'true · User · unrecognised');
-    assert.equal(find(one, 'autoConnectIde').description, 'true · User');
+    assert.equal(find(one, 'cleanupPeriodDays: 7').description, 'from Managed, overrides 2');
+    assert.equal(find(one, 'env.CLAUDE_CONFIG_DIR').description, 'not applied · from Project');
+    assert.equal(find(one, 'someBrandNewSetting: true').description, 'from User · unrecognised');
+    assert.equal(find(one, 'autoConnectIde: true').description, 'from User');
     assert.deepEqual(find(one, 'Permission rules').children!.map((n) => n.description), ['2 · checked first', '1 · checked second', '6 · checked last']);
 
     const two = buildEffective(await scan(new GuardedFs(fixtures.dir), testRoots(fixtures.dir), dirs));

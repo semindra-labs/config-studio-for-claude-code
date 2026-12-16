@@ -9,7 +9,7 @@ import { maskText } from '../core/redact';
 import { HOOK_EVENTS, matcherProblem } from '../core/registry/hookEvents';
 import { serverPrefix, TOOLS } from '../core/registry/tools';
 import { containsPath, type Roots } from '../core/roots';
-import { projectNames, SCOPE_NAMES } from '../core/tree';
+import { projectNames, SCOPE_LABELS } from '../core/tree';
 import type { ItemKind, Position, Problem } from '../core/types';
 import type { Editing } from './editing';
 import type { ConfigStore, State } from './store';
@@ -108,7 +108,7 @@ export class Creating implements vscode.Disposable {
     const edit = addHook(before ?? '', event.label, matcher, { type: 'command', command });
     if (!edit.changed) throw new EditError('This hook is already there.');
     const who = target.scope === 'project' ? ', for everyone who works in this project' : '';
-    await this.editing.propose('Add hook', [{ file: target.file, before, after: edit.text }], `Add this ${event.label} hook to ${SCOPE_NAMES[target.scope]} settings? Claude Code then runs the command by itself${who}.`);
+    await this.editing.propose('Add hook', [{ file: target.file, before, after: edit.text }], `Add this ${event.label} hook to ${SCOPE_LABELS[target.scope]} settings? Claude Code then runs the command by itself${who}.`);
   }
 
   private async addMcpServer(): Promise<void> {
@@ -243,7 +243,7 @@ export class Creating implements vscode.Disposable {
         if (!text.trim()) return undefined;
         const problem = nameProblem(kind, text.trim());
         const same = items.find((i) => i.name === text.trim() || i.names?.includes(text.trim()));
-        return problem ?? (same ? warning(`There is already ${kind === 'agent' ? 'an agent' : 'a skill'} with this name (${SCOPE_NAMES[same.origin.scope]}). Only one of them may be used.`) : undefined);
+        return problem ?? (same ? warning(`There is already ${kind === 'agent' ? 'an agent' : 'a skill'} with this name (${SCOPE_LABELS[same.origin.scope]}). Only one of them may be used.`) : undefined);
       },
     });
     return name?.trim() || undefined;
@@ -259,7 +259,7 @@ export class Creating implements vscode.Disposable {
       return [{ label: 'Project', description: names.length > 1 ? `${names[n]} · Shared with your team through git` : 'Shared with your team through git', detail: made.file, made }];
     });
     const own = make(roots.configDir);
-    items.push({ label: SCOPE_NAMES.user, description: 'Only you, in all your projects', detail: own.file, made: own });
+    items.push({ label: SCOPE_LABELS.user, description: 'Only you, in all your projects', detail: own.file, made: own });
     return (await vscode.window.showQuickPick(items, { title, placeHolder: 'Where to save it', ignoreFocusOut: true }))?.made;
   }
 }

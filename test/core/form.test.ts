@@ -196,14 +196,14 @@ describe('with other files', () => {
     await withFiles(files, ['p'], (snapshot, dir) => {
       const notes = (name: string, scope: FormTarget['scope']) => settingNotes(snapshot, { file: path.join(dir, name), kind: 'settings', scope });
       const project = notes('p/.claude/settings.json', 'project');
-      assert.equal(project.get('model'), 'Not in effect. Project local settings win: haiku');
+      assert.equal(project.get('model'), 'Not in effect. Local settings win: haiku');
       assert.equal(project.get('language'), 'Set in User settings: french');
       assert.match(project.get('claudeMdExcludes')!, /Combined/);
       assert.equal(notes('p/.claude/settings.local.json', 'local').get('model'), undefined);
       const user = notes('home/.claude/settings.json', 'user');
-      assert.match(user.get('claudeMdExcludes')!, /Project local/);
+      assert.match(user.get('claudeMdExcludes')!, /Local/);
       // Any file can turn this on, so it isn't said that a value has no effect.
-      assert.match(user.get('disableArtifact')!, /Shared project settings win: true/);
+      assert.match(user.get('disableArtifact')!, /Project settings win: true/);
     });
     await withFiles(files, ['p', 'q'], (snapshot, dir) => {
       assert.equal(settingNotes(snapshot, { file: path.join(dir, 'home/.claude/settings.json'), kind: 'settings', scope: 'user' }).size, 0);
@@ -214,7 +214,7 @@ describe('with other files', () => {
   test('a new file gets notes from the files that exist', async () => {
     await withFiles({ 'p/.claude/settings.local.json': '{"model":"haiku"}' }, ['p'], (snapshot, dir) => {
       const notes = settingNotes(snapshot, { file: path.join(dir, 'p/.claude/settings.json'), kind: 'settings', scope: 'project' });
-      assert.equal(notes.get('model'), 'Set in Project local settings: haiku. A value here would have no effect.');
+      assert.equal(notes.get('model'), 'Set in Local settings: haiku. A value here would have no effect.');
     });
   });
 
@@ -225,7 +225,7 @@ describe('with other files', () => {
       const local = path.join(dir, 'p/.claude/settings.local.json');
       const lens = buildLenses(snapshot, []).get(local)?.find((l) => l.key === 'model');
       assert.equal(lens?.override, true);
-      assert.equal(afterRemoval(snapshot, local, lens!.range.start), 'The value from Shared project settings then counts: sonnet');
+      assert.equal(afterRemoval(snapshot, local, lens!.range.start), 'The value from Project settings then counts: sonnet');
       const project = path.join(dir, 'p/.claude/settings.json');
       assert.equal(buildLenses(snapshot, []).get(project)?.find((l) => l.key === 'model')?.override, undefined);
       const strict = buildLenses(snapshot, []).get(project)?.find((l) => l.key === 'disableArtifact');

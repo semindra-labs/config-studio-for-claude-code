@@ -208,7 +208,7 @@ describe('problems', () => {
     });
     assert.deepEqual(problems.map((p) => p.message), [
       'This allow rule never applies. The deny rule Bash(git push *) in Managed settings blocks it.',
-      'Claude Code still asks. The ask rule Bash(npm publish *) in Shared project settings is checked before this allow rule.',
+      'Claude Code still asks. The ask rule Bash(npm publish *) in Project settings is checked before this allow rule.',
     ]);
     assert.match(problems[0]!.related!.file, /managed-settings\.json$/);
   });
@@ -249,7 +249,7 @@ describe('problems', () => {
       'warning duplicate-name p/.claude/skills/s/SKILL.md:1',
     ]);
     const text = (file: string) => problems.find((p) => p.file.endsWith(path.normalize(file)))!.message;
-    assert.equal(text('home/.claude/agents/a.md'), 'This agent isn\'t used here. "a" in Shared project wins.');
+    assert.equal(text('home/.claude/agents/a.md'), 'This agent isn\'t used here. "a" in Project wins.');
     assert.equal(text('p/.claude/skills/s/SKILL.md'), 'This skill isn\'t used here. "s" in User wins.');
     assert.match(text('p/.claude/agents/x.md'), /which one isn't documented/);
   });
@@ -284,11 +284,11 @@ describe('where a value comes from', () => {
     const model = explain(session, 'model')!;
     assert.equal(model.result, 'haiku');
     assert.deepEqual(model.steps.map((s) => `${s.label}: ${s.description}`), [
+      'Local: haiku · In effect',
+      'Project: sonnet · Overridden',
+      'User: opus · Overridden',
       'Managed: Not set',
       'Command line: Not visible',
-      'Project local: haiku · In effect',
-      'Shared project: sonnet · Overridden',
-      'User: opus · Overridden',
     ]);
     const rules = explain(session, 'permissions.allow')!;
     assert.equal(rules.result, '2 rules');
@@ -301,15 +301,15 @@ describe('where a value comes from', () => {
     const session = sessions((await check({ ...files, [LOCAL]: '{"model": "haiku",}' })).snapshot)[0]!;
     const model = explain(session, 'model')!;
     assert.equal(model.result, 'sonnet');
-    assert.equal(model.steps[2]!.description, 'File skipped because of an error');
+    assert.deepEqual(model.steps.slice(0, 2).map((s) => `${s.label}: ${s.description}`), ['Project: sonnet · In effect', 'Local: File skipped because of an error']);
   });
 
   test('lines above values in files', async () => {
     const { snapshot, problems, dir } = await check(files);
     const lenses = buildLenses(snapshot, problems);
     const titles = (file: string) => (lenses.get(path.join(dir, file)) ?? []).map((l) => l.title);
-    assert.deepEqual(titles(PROJECT), ['Overridden by Project local: haiku', 'In effect. Overrides User', 'Ignored in Shared project settings', 'Combined with 1 rule from User']);
-    assert.deepEqual(titles(LOCAL), ['In effect. Overrides Shared project, User']);
+    assert.deepEqual(titles(PROJECT), ['Overridden by Local: haiku', 'In effect. Overrides User', 'Ignored in Project settings', 'Combined with 1 rule from User']);
+    assert.deepEqual(titles(LOCAL), ['In effect. Overrides Project, User']);
     assert.ok(!JSON.stringify([...lenses]).includes('CANARY'));
 
     const broken = await check({ ...files, [PROJECT]: `${files[PROJECT].slice(0, -1)},}` });

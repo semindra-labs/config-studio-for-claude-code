@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { needsAttention } from '../core/check/problems';
 import { plural } from '../core/ladder';
 import type { ConfigStore } from './store';
 
@@ -10,11 +11,21 @@ export function createStatusItem(store: ConfigStore): vscode.Disposable {
     const state = await store.get().catch(() => undefined);
     if (!state) return item.hide();
     const files = new Set([state.snapshot.shared, ...state.snapshot.projects].flatMap((l) => l.files.map((f) => f.path))).size;
-    item.text = `$(settings-gear) Claude Code Config Studio: ${plural(files, 'file')}`;
+    const count = needsAttention(state.problems).length;
+    item.text = `$(settings-gear) Claude Code Config Studio: ${count ? plural(count, 'problem') : 'no problems'}`;
     item.tooltip = `${plural(files, 'Claude Code configuration file')} found. ${problemCounts(state.problems)}`;
     item.show();
   };
   return vscode.Disposable.from(item, store.onDidChange(() => void update()));
+}
+
+/** The number of problems, on the icon in the activity bar. */
+export function showBadge(view: vscode.TreeView<unknown>, store: ConfigStore): vscode.Disposable {
+  return store.onDidChange(async () => {
+    const state = await store.get().catch(() => undefined);
+    const value = needsAttention(state?.problems ?? []).length;
+    view.badge = value ? { value, tooltip: `${plural(value, 'problem')} in your Claude Code configuration` } : undefined;
+  });
 }
 
 export function problemCounts(problems: readonly { severity: string }[]): string {

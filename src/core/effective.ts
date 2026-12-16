@@ -4,8 +4,8 @@ import type { EffectiveRule, EffectiveSetting, Source } from './merge';
 import { isRecognised } from './registry/settings';
 import { sessions, type Session } from './session';
 import { strictRule } from './settingRules';
-import { compare, group, isEditableSettings, location, projectNames, SCOPE_LABELS, SCOPE_NAMES, withIds, type TreeNode } from './tree';
-import type { ConfigLayer, ConfigSnapshot, Position, ProjectLayer, Scope, SourceFile } from './types';
+import { compare, group, isEditableSettings, location, projectNames, SCOPE_LABELS, withIds, type TreeNode } from './tree';
+import type { ConfigLayer, ConfigSnapshot, Position, Scope, SourceFile } from './types';
 
 const BEHAVIORS = [
   ['deny', 'Deny', 'checked first'],
@@ -36,8 +36,8 @@ export function afterRemoval(snapshot: ConfigSnapshot, file: string, at: Positio
       if (here?.state !== 'used' || setting.items) return [];
       if (!next) return [''];
       // With these, the strongest file doesn't simply win.
-      if (strictRule(setting.path.join('.'))) return [`It is also set in ${[...new Set(others.map((s) => SCOPE_NAMES[s.scope]))].join(' and ')} settings.`];
-      return [`The value from ${SCOPE_NAMES[next.scope]} settings then counts: ${oneLine(next.text, 60)}`];
+      if (strictRule(setting.path.join('.'))) return [`It is also set in ${[...new Set(others.map((s) => SCOPE_LABELS[s.scope]))].join(' and ')} settings.`];
+      return [`The value from ${SCOPE_LABELS[next.scope]} settings then counts: ${oneLine(next.text, 60)}`];
     }),
   );
   // With several folders open, a user setting can be replaced by something else in each.
@@ -50,7 +50,13 @@ function sessionNodes(prefix: string, session: Session): TreeNode[] {
   noteArtifact(settings);
 
   const nodes: TreeNode[] = skipped.map((file) => skippedNode(prefix, file));
-  if (settings.length) nodes.push(group(`${prefix}settings`, 'Settings', 'settings-gear', withIds(`${prefix}settings`, settings, (s) => s.path.join('.'), settingNode)));
+  if (settings.length) {
+    nodes.push({
+      ...group(`${prefix}settings`, 'Settings', 'settings-gear', withIds(`${prefix}settings`, settings, (s) => s.path.join('.'), settingNode)),
+      expanded: true,
+      tooltip: 'The values that count, as far as these files say. Command line options and environment variables set elsewhere can change them. Claude Code can skip a whole file that has a value of the wrong type.',
+    });
+  }
   if (rules.length) nodes.push(rulesNode(prefix, rules));
   if (project?.trusted === false && layers.some((l) => l.scope === 'project')) {
     nodes.push({
@@ -60,7 +66,6 @@ function sessionNodes(prefix: string, session: Session): TreeNode[] {
       icon: 'workspace-untrusted',
     });
   }
-  if (nodes.length) nodes.push(notIncluded(prefix, project));
   return nodes;
 }
 
@@ -72,8 +77,8 @@ function settingNode(id: string, setting: EffectiveSetting): TreeNode {
   const overridden = sources.filter((s) => s.state === 'overridden');
   const from = scopeNames(used.length ? used : sources);
   const description = [
-    text === undefined ? 'not applied' : oneLine(text),
-    overridden.length && used.length ? `${from}, overrides ${overriddenNames(used, overridden)}` : from,
+    text === undefined ? 'not applied' : undefined,
+    `from ${from}${overridden.length && used.length ? `, overrides ${overridden.length}` : ''}`,
     recognised ? undefined : 'unrecognised',
   ];
   const notes = [
@@ -83,7 +88,7 @@ function settingNode(id: string, setting: EffectiveSetting): TreeNode {
   ];
   const result: TreeNode = {
     id,
-    label: oneLine(name),
+    label: text === undefined ? oneLine(name) : `${oneLine(name)}: ${oneLine(text, 80)}`,
     description: description.filter(Boolean).join(' · '),
     icon: text === undefined ? 'circle-slash' : recognised ? 'settings-gear' : 'question',
     tooltip: [`${oneLine(name)}: ${text === undefined ? 'not applied' : oneLine(text)}`, ...sources.map(sourceLine), ...new Set(notes)].filter(Boolean).join('\n'),
@@ -151,25 +156,12 @@ function skippedNode(prefix: string, file: SourceFile): TreeNode {
   const managed = file.scope === 'managed';
   return {
     id: `${prefix}skipped/${file.path}`,
-    label: `${path.basename(file.path)} ${managed ? 'stops Claude Code from starting' : 'is skipped'}`,
-    description: `${SCOPE_LABELS[file.scope]} · ${first?.message ?? 'It could not be read.'}`,
+    label: `${SCOPE_LABELS[file.scope]} settings ${managed ? 'stop Claude Code from starting' : 'are skipped'}`,
+    description: `${path.basename(file.path)} · ${first?.message ?? 'It could not be read.'}`,
     tooltip: [managed ? 'A managed file with errors stops Claude Code from starting.' : 'Claude Code skips the whole file, so nothing in it counts below.', first?.message, file.path].filter(Boolean).join('\n'),
     icon: 'error',
     ...(first ? { open: { file: file.path, range: first.range } } : {}),
   };
-}
-
-function notIncluded(prefix: string, project?: ProjectLayer): TreeNode {
-  const notes = [
-    'Command line options, and environment variables set outside these files',
-    'Managed settings from the registry, macOS policy or a server',
-    'Hooks, MCP servers, agents and skills. See Overview',
-    'Defaults of settings that no file sets',
-    'Some values of the wrong type. Claude Code can skip a whole file that has one',
-  ];
-  if (!project) notes.unshift('Project and local settings, because no folder is open');
-  const children = notes.map((label, n) => ({ id: `${prefix}notIncluded/${n}`, label }));
-  return { ...group(`${prefix}notIncluded`, 'Not included', 'info', children), description: '' };
 }
 
 /** The few settings that live in ~/.claude.json. Nothing can override them. */
@@ -191,13 +183,6 @@ function noteArtifact(settings: EffectiveSetting[]): void {
 
 function scopeNames(sources: Source[]): string {
   return [...new Set(sources.map((s) => s.scope))].map((s: Scope) => SCOPE_LABELS[s]).join(', ');
-}
-
-/** Managed settings can come from several files, so one can override another. */
-function overriddenNames(used: Source[], overridden: Source[]): string {
-  const own = used.map((s) => s.scope);
-  const names = overridden.map((s) => (own.includes(s.scope) ? `another ${SCOPE_LABELS[s.scope]} file` : SCOPE_LABELS[s.scope]));
-  return [...new Set(names)].join(', ');
 }
 
 function sourceLine(source: Source): string {

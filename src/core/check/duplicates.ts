@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import type { Session } from '../session';
-import { SCOPE_NAMES } from '../tree';
+import { SCOPE_LABELS } from '../tree';
 import type { ConfigItem, ItemKind, Problem, Scope } from '../types';
 
 /** Strongest first. Skills and commands go the other way round from agents: personal beats project. */
@@ -73,5 +73,5 @@ function baseFolder(item: ConfigItem): string {
 }
 
 function place(item: ConfigItem, from: ConfigItem): string {
-  return item.origin.scope === from.origin.scope ? `another ${SCOPE_NAMES[item.origin.scope]} folder` : SCOPE_NAMES[item.origin.scope];
+  return item.origin.scope === from.origin.scope ? `another ${SCOPE_LABELS[item.origin.scope]} folder` : SCOPE_LABELS[item.origin.scope];
 }

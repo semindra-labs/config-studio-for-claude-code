@@ -4,7 +4,7 @@ import type { EffectiveRule, Source } from '../merge';
 import { getEntry } from '../parse/node';
 import type { Roots } from '../roots';
 import { sessions, type Session } from '../session';
-import { location, SCOPE_NAMES } from '../tree';
+import { location, SCOPE_LABELS } from '../tree';
 import type { ConfigItem, ConfigSnapshot, Problem, Severity, SourceFile } from '../types';
 import { findDuplicates } from './duplicates';
 import { hookScript, type ScriptPath } from './hookScript';
@@ -80,7 +80,7 @@ function ignoredSettings({ settings }: Session): Problem[] {
         range: s.range,
         severity: 'warning' as const,
         code: 'scope-ignored',
-        message: `"${setting.path.join('.')}" has no effect in ${SCOPE_NAMES[s.scope]} settings. ${s.reason ?? ''}`.trim(),
+        message: `"${setting.path.join('.')}" has no effect in ${SCOPE_LABELS[s.scope]} settings. ${s.reason ?? ''}`.trim(),
       })),
   );
 }
@@ -108,7 +108,7 @@ function ruleConflicts({ rules }: Session): Problem[] {
         const found = find(allow, source);
         if (!found) return [];
         const { rule, by } = found;
-        const where = `${rule.behavior} rule ${rule.text} in ${SCOPE_NAMES[by.scope]} settings`;
+        const where = `${rule.behavior} rule ${rule.text} in ${SCOPE_LABELS[by.scope]} settings`;
         return [{
           file: source.file,
           range: source.range,
@@ -169,6 +169,11 @@ async function missingScripts(snapshot: ConfigSnapshot, fs: ReadFs, roots: Roots
   for (const item of snapshot.shared.items) await check(item, dirs);
   for (const project of snapshot.projects) for (const item of project.items) await check(item, [project.dir]);
   return result;
+}
+
+/** What to fix, worst first. Notes are left out: they need no action. */
+export function needsAttention(problems: readonly Problem[]): Problem[] {
+  return (['error', 'warning'] as const).flatMap((severity) => problems.filter((p) => p.severity === severity));
 }
 
 /** One line for each problem, for a tooltip. */

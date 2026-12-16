@@ -2,7 +2,7 @@
   "name": "config-studio-for-claude-code",
   "displayName": "Claude Code Config Studio",
   "description": "See all your Claude Code configuration in one place: what is active, where it comes from, and what is wrong with it.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "publisher": "semindra-labs",
   "license": "MIT",
@@ -71,11 +71,23 @@
     "viewsWelcome": [
       {
         "view": "configStudio.overview",
-        "contents": "No Claude Code configuration found.\n[Refresh](command:configStudio.refresh)"
+        "contents": "No Claude Code configuration found yet. Start with one of these. You see a preview before anything is saved.\n[New Agent](command:configStudio.newAgent)\n[Add Permission Rule](command:configStudio.addRule)\n[Edit User Settings](command:configStudio.editSettings?%5B%22user%22%5D)\nJust added files? [Refresh](command:configStudio.refresh)",
+        "when": "isWorkspaceTrusted"
+      },
+      {
+        "view": "configStudio.overview",
+        "contents": "No Claude Code configuration found.\n[Refresh](command:configStudio.refresh)\nTo add some here, trust this folder in VS Code first.",
+        "when": "!isWorkspaceTrusted"
       },
       {
         "view": "configStudio.effective",
-        "contents": "No Claude Code settings found.\n[Refresh](command:configStudio.refresh)"
+        "contents": "No settings yet.\n[Edit User Settings](command:configStudio.editSettings?%5B%22user%22%5D)",
+        "when": "isWorkspaceTrusted"
+      },
+      {
+        "view": "configStudio.effective",
+        "contents": "No settings found.",
+        "when": "!isWorkspaceTrusted"
       }
     ],
     "menus": {

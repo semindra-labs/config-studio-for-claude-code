@@ -3,7 +3,7 @@ import { plural } from './ladder';
 import type { Source } from './merge';
 import { getEntry } from './parse/node';
 import { sessions, type Session } from './session';
-import { isEditableSettings, SCOPE_NAMES, SCOPE_ORDER } from './tree';
+import { isEditableSettings, SCOPE_LABELS, SCOPE_ORDER } from './tree';
 import type { ConfigSnapshot, Problem, Range, Scope } from './types';
 
 /** A short line above a place in a file. The text is safe to show. */
@@ -52,8 +52,8 @@ function settingLenses({ settings }: Session): [string, Lens][] {
 }
 
 function settingTitle(source: Source, used: Source[], setting: Session['settings'][number]): string | undefined {
-  const name = (s: Source) => (s.file !== source.file && s.scope === source.scope ? `another ${SCOPE_NAMES[s.scope]} file` : SCOPE_NAMES[s.scope]);
-  if (source.state === 'ignored') return `Ignored in ${SCOPE_NAMES[source.scope]} settings`;
+  const name = (s: Source) => (s.file !== source.file && s.scope === source.scope ? `another ${SCOPE_LABELS[s.scope]} file` : SCOPE_LABELS[s.scope]);
+  if (source.state === 'ignored') return `Ignored in ${SCOPE_LABELS[source.scope]} settings`;
   if (setting.items) {
     const counts = new Map<string, number>();
     for (const s of setting.items.flatMap((i) => i.sources)) if (s.file !== source.file) counts.set(name(s), (counts.get(name(s)) ?? 0) + 1);
@@ -73,7 +73,7 @@ function ruleLenses({ layers, rules }: Session): [string, Lens][] {
       const counts = new Map<string, number>();
       for (const scope of SCOPE_ORDER as Scope[]) {
         const count = others.filter((s) => s.scope === scope).length;
-        if (count) counts.set(scope === layer.scope ? `another ${SCOPE_NAMES[scope]} file` : SCOPE_NAMES[scope], count);
+        if (count) counts.set(scope === layer.scope ? `another ${SCOPE_LABELS[scope]} file` : SCOPE_LABELS[scope], count);
       }
       const title = combined(counts, 'rule');
       return title ? [[layer.file, { range: layer.doc.lines.range(entry.keyStart, entry.keyEnd), title, key: `permissions.${behavior}` }]] : [];

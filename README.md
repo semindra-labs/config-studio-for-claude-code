@@ -4,7 +4,7 @@ See all your Claude Code configuration in one place: what is set, which file win
 
 Claude Code reads settings, permission rules, hooks, MCP servers, agents, skills and instructions from many files in several places. Claude Code Config Studio finds them, shows how they combine, and points out mistakes.
 
-![The Overview lists settings files, rules, hooks and agents. The open settings file says that its model is overridden by the Project local file.](docs/media/overview.png)
+![The Overview starts with the problems to fix, then lists settings files, rules, hooks and agents. The open settings file says that its model is overridden by the Local file.](docs/media/overview.png)
 
 > **Careful and private.** Claude Code Config Studio changes a file only after you see the difference and choose **Apply**, and it keeps a backup. It never runs anything it finds, and makes no network requests. [Details below](#privacy-and-safety).
 
@@ -18,13 +18,20 @@ This is an independent project. It isn't made or endorsed by Anthropic.
 
 ## What you get
 
-**Overview.** Everything Claude Code Config Studio found, grouped by type and labelled with its scope: Managed, Local, Project or User. Rows with a problem have a red or yellow mark.
+**Overview.** Starts with **Needs attention**, a list of problems to fix. The number on the icon in the activity bar is how many there are. Below it is everything the extension found, grouped by type and labelled with its scope:
+
+| Scope | Who it applies to |
+| :- | :- |
+| Managed | Everyone in your organisation. Set by an administrator |
+| Local | You, in this project |
+| Project | Everyone who works in this project |
+| User | You, in all your projects |
 
 **Effective Config.** The final value of each setting, the file it comes from and what it overrides. Permission rules from all files are shown together, in the order Claude Code checks them.
 
 To see every file that can set a value, run **Show Effective Value for Key...** or click a line above a value:
 
-![Each level that can set the model, strongest first. The Project local value is in effect, and two others are overridden.](docs/media/effective-value.png)
+![The levels that can set the model. The Local value is in effect, and the Project and User values are not.](docs/media/effective-value.png)
 
 **Problems panel.** Mistakes show up next to your other problems:
 
@@ -131,7 +138,7 @@ You need Node.js 20 or later.
 npm install
 npm test
 npm run package
-code --install-extension releases/config-studio-for-claude-code-0.4.1.vsix
+code --install-extension releases/config-studio-for-claude-code-0.5.0.vsix
 ```
 
 The package goes to `releases/`, with the version in its name.

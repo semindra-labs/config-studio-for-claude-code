@@ -15,6 +15,8 @@ export interface TreeNode {
   /** The worst problem at this place or in a row below it. */
   problem?: 'error' | 'warning';
   children?: TreeNode[];
+  /** Open from the start. */
+  expanded?: true;
   /** What can be removed at `open`. Not set for files that Claude Code Config Studio doesn't change. */
   edit?: 'rule' | 'setting' | 'hook' | 'server';
   /** Set on a heading when Claude Code Config Studio can add something below it. */
@@ -23,9 +25,8 @@ export interface TreeNode {
   form?: true;
 }
 
+/** The only names for scopes that people see. */
 export const SCOPE_LABELS: Record<Scope, string> = { managed: 'Managed', local: 'Local', project: 'Project', user: 'User' };
-/** The longer names, for text without a tree around it. */
-export const SCOPE_NAMES: Record<Scope, string> = { managed: 'Managed', local: 'Project local', project: 'Shared project', user: 'User' };
 /** Strongest first. */
 export const SCOPE_ORDER: Scope[] = ['managed', 'local', 'project', 'user'];
 

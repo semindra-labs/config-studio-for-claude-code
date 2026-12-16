@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- Overview starts with **Needs attention**, a list of problems to fix. It replaces "Files with problems".
+- The activity bar icon and the status bar show how many problems there are.
+- Each scope has one name everywhere: Managed, Local, Project or User.
+- Settings files are listed by scope, such as "Project settings", because most are called `settings.json`.
+- Effective Config opens with the values in view, such as `model: haiku`.
+- The list of levels for a value starts on the one in effect.
+- With no configuration yet, the views offer buttons to create some.
+- "Not included" is now "What these views can't see", and is listed once.
+
 ## 0.4.1
 
 - The extension is now called **Claude Code Config Studio**. Its ID, settings and backups stay the same.

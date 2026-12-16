@@ -10,7 +10,7 @@ import { ConfigWriter, type FileChange } from '../core/edit/writer';
 import { NodeFs } from '../core/fs';
 import { MASK } from '../core/redact';
 import { pathKey, type Platform, type Roots } from '../core/roots';
-import { projectNames, SCOPE_NAMES, type TreeNode } from '../core/tree';
+import { projectNames, SCOPE_LABELS, type TreeNode } from '../core/tree';
 import { quoteValue } from '../core/edit/frontmatterEdit';
 import { newScript } from '../core/edit/create';
 import type { ConfigSnapshot, Position, Scope } from '../core/types';
@@ -97,8 +97,8 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     if (!target) return;
     const before = await this.read(target.file);
     const edit = addToList(before ?? '', ['permissions', behavior.key], rule.trim());
-    if (!edit.changed) throw new EditError(`This ${behavior.key} rule is already in ${SCOPE_NAMES[target.scope]} settings.`);
-    await this.propose(`Add ${behavior.key} rule`, [{ file: target.file, before, after: edit.text }], `Add this ${behavior.key} rule to ${SCOPE_NAMES[target.scope]} settings?${newFileNote(before, target.scope)}`);
+    if (!edit.changed) throw new EditError(`This ${behavior.key} rule is already in ${SCOPE_LABELS[target.scope]} settings.`);
+    await this.propose(`Add ${behavior.key} rule`, [{ file: target.file, before, after: edit.text }], `Add this ${behavior.key} rule to ${SCOPE_LABELS[target.scope]} settings?${newFileNote(before, target.scope)}`);
   }
 
   private async remove(target: Target | undefined): Promise<void> {
@@ -157,10 +157,10 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
       for (const [n, project] of projects.entries()) {
         const file = await settingsFileFor(new NodeFs(), roots, scope, project.dir, project.repoRoot);
         const description = scope === 'project' ? 'Shared with your team through git' : 'Only you, in this project';
-        if (file) items.push({ label: SCOPE_NAMES[scope], description: projects.length > 1 ? `${names[n]} · ${description}` : description, detail: file, scope, file });
+        if (file) items.push({ label: SCOPE_LABELS[scope], description: projects.length > 1 ? `${names[n]} · ${description}` : description, detail: file, scope, file });
       }
     }
-    items.push({ label: SCOPE_NAMES.user, description: 'Only you, in all your projects', detail: path.join(roots.configDir, 'settings.json'), scope: 'user', file: path.join(roots.configDir, 'settings.json') });
+    items.push({ label: SCOPE_LABELS.user, description: 'Only you, in all your projects', detail: path.join(roots.configDir, 'settings.json'), scope: 'user', file: path.join(roots.configDir, 'settings.json') });
     return vscode.window.showQuickPick(items, { title, placeHolder: 'Where to save it. Managed settings are set by your organisation and can\'t be changed here.' });
   }
 

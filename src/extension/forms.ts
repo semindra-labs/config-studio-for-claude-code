@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { applyForm, buildForm, formFiles, readChanges, settingNotes, type FormTarget } from '../core/edit/form';
 import { EditError } from '../core/edit/jsonEdit';
 import { pathKey, type Roots } from '../core/roots';
-import { projectNames, SCOPE_NAMES, type TreeNode } from '../core/tree';
+import { projectNames, SCOPE_LABELS, type TreeNode } from '../core/tree';
 import type { ConfigSnapshot } from '../core/types';
 import { serverNames } from './creating';
 import { newFileNote, type Editing } from './editing';
@@ -25,7 +25,7 @@ export class Forms implements vscode.Disposable {
   ) {
     this.registration = vscode.Disposable.from(
       vscode.commands.registerCommand('configStudio.editInForm', (argument?: unknown) => this.openFile(argument)),
-      vscode.commands.registerCommand('configStudio.editSettings', () => this.pickSettings()),
+      vscode.commands.registerCommand('configStudio.editSettings', (scope?: unknown) => this.pickSettings(scope === 'user')),
       vscode.commands.registerCommand('configStudio.editAgent', () => this.pickAgent()),
     );
   }
@@ -44,9 +44,9 @@ export class Forms implements vscode.Disposable {
     else void vscode.window.showInformationMessage('This file can\'t be edited in a form. Check that it has no errors.');
   }
 
-  private async pickSettings(): Promise<void> {
+  private async pickSettings(user: boolean): Promise<void> {
     if (!(await this.snapshot())) return;
-    const picked = await this.editing.pickScope('Edit Settings in Form');
+    const picked = user ? { file: path.join(this.getRoots().configDir, 'settings.json'), scope: 'user' as const } : await this.editing.pickScope('Edit Settings in Form');
     if (picked) this.show({ file: picked.file, scope: picked.scope, kind: 'settings' });
   }
 
@@ -58,7 +58,7 @@ export class Forms implements vscode.Disposable {
     const items = [...snapshot.projects.map((layer, n) => ({ layer, project: names[n] })), { layer: snapshot.shared, project: undefined }].flatMap(({ layer, project }) =>
       layer.items.flatMap((item) => {
         const target = item.kind === 'agent' ? forms.get(item.origin.file) : undefined;
-        const where = [SCOPE_NAMES[item.origin.scope], names.length > 1 ? project : undefined].filter(Boolean).join(' · ');
+        const where = [SCOPE_LABELS[item.origin.scope], names.length > 1 ? project : undefined].filter(Boolean).join(' · ');
         return target ? [{ label: item.name, description: where, detail: target.file, target }] : [];
       }),
     );
@@ -91,7 +91,7 @@ export class Forms implements vscode.Disposable {
       return;
     }
     const media = vscode.Uri.joinPath(this.extension, 'media');
-    const panel = vscode.window.createWebviewPanel('configStudio.form', `${target.kind === 'settings' ? `${SCOPE_NAMES[target.scope]} settings` : path.basename(target.file)} (form)`, vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel('configStudio.form', `${target.kind === 'settings' ? `${SCOPE_LABELS[target.scope]} settings` : path.basename(target.file)} (form)`, vscode.ViewColumn.Active, {
       enableScripts: true,
       localResourceRoots: [media],
       // Keeps what was typed while the preview is in front.
@@ -136,7 +136,7 @@ export class Forms implements vscode.Disposable {
 
   private async describe(target: FormTarget): Promise<Record<string, unknown>> {
     const { file, kind, scope } = target;
-    const shown = { type: 'form', file, scope: SCOPE_NAMES[scope], kind };
+    const shown = { type: 'form', file, scope: SCOPE_LABELS[scope], kind };
     try {
       const text = await this.editing.read(file);
       if (text === undefined && kind === 'agent') return { ...shown, error: 'This file no longer exists.' };
@@ -158,7 +158,7 @@ export class Forms implements vscode.Disposable {
     const result = applyForm(target, before ?? '', changes);
     await post({ type: 'problems', problems: 'problems' in result ? result.problems : {} });
     if ('problems' in result) return;
-    const name = kind === 'agent' ? path.basename(file) : `${SCOPE_NAMES[scope]} settings`;
+    const name = kind === 'agent' ? path.basename(file) : `${SCOPE_LABELS[scope]} settings`;
     const question = [`Save these changes to ${name}?${newFileNote(before, scope)}`, result.warning].filter(Boolean).join(' ');
     if (result.changed && !(await this.editing.propose(`Edit ${path.basename(file)}`, [{ file, before, after: result.text }], question))) return;
     await post({ type: 'saved' });

@@ -1,14 +1,16 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { explain, explainableKeys, type Step } from '../core/ladder';
+import { explain, explainableKeys, type Part, type Step } from '../core/ladder';
 import { sessions, type Session } from '../core/session';
-import { projectNames, SCOPE_NAMES, SCOPE_ORDER } from '../core/tree';
+import { projectNames, SCOPE_LABELS, SCOPE_ORDER } from '../core/tree';
 import type { Range } from '../core/types';
 import { openAt } from './convert';
 import { problemCounts } from './statusItem';
 import type { ConfigStore, State } from './store';
 
 type Item = vscode.QuickPickItem & { open?: { file: string; range: Range } };
+
+const PARTS: Record<Part, string> = { used: 'In effect', notUsed: 'Not in effect', unset: 'Other levels' };
 
 /** Shows every level that can set a value, and which one wins. Choosing a line opens its file. */
 export async function showEffectiveValue(store: ConfigStore, wanted?: string): Promise<void> {
@@ -22,8 +24,12 @@ export async function showEffectiveValue(store: ConfigStore, wanted?: string): P
     void vscode.window.showInformationMessage(`No settings file sets "${key}" now.`);
     return;
   }
-  const items: Item[] = [separator('Strongest first'), ...found.steps.map((s, n) => toItem(s, `${n + 1}. `))];
-  if (found.entries.length) items.push(separator('Combined result'), ...found.entries.map((s) => toItem(s)));
+  // The list starts on the value that counts.
+  const items: Item[] = (Object.keys(PARTS) as Part[]).flatMap((part) => {
+    const steps = found.steps.filter((s) => s.part === part);
+    return steps.length ? [separator(PARTS[part]), ...steps.map(toItem)] : [];
+  });
+  if (found.entries.length) items.push(separator('Combined result'), ...found.entries.map(toItem));
   const picked = await vscode.window.showQuickPick(items, { title: `${key}: ${found.result}`, placeHolder: found.rule, matchOnDescription: true });
   if (picked?.open) await openAt(picked.open);
 }
@@ -50,7 +56,7 @@ export async function openSettingsFile(store: ConfigStore): Promise<void> {
     .filter(({ file }) => file.kind === 'settings')
     .sort((a, b) => SCOPE_ORDER.indexOf(a.file.scope) - SCOPE_ORDER.indexOf(b.file.scope))
     .map(({ file, name }): Item => ({
-      label: SCOPE_NAMES[file.scope],
+      label: `${SCOPE_LABELS[file.scope]} settings`,
       description: [path.basename(file.path), projects.length > 1 ? name : undefined, file.state === 'ok' ? undefined : 'has errors'].filter(Boolean).join(' · '),
       detail: file.path,
       open: { file: file.path, range: file.issues[0]?.range ?? { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } } },
@@ -90,9 +96,9 @@ async function pickKey(session: Session): Promise<string | undefined> {
   return (await vscode.window.showQuickPick(items, { title: 'Effective Value', placeHolder: 'Search for a setting', matchOnDescription: true }))?.label;
 }
 
-function toItem(step: Step, prefix = ''): Item {
+function toItem(step: Step): Item {
   return {
-    label: `${step.icon ? `$(${step.icon}) ` : ''}${prefix}${plain(step.label)}`,
+    label: `${step.icon ? `$(${step.icon}) ` : ''}${plain(step.label)}`,
     description: plain(step.description),
     ...(step.detail ? { detail: plain(step.detail) } : {}),
     ...(step.open ? { open: step.open } : {}),

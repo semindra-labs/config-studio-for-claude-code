@@ -13,7 +13,7 @@ import { Editing, QuickFixes } from './editing';
 import { Forms } from './forms';
 import { LensProvider } from './lensProvider';
 import { publishProblems } from './problems';
-import { createStatusItem } from './statusItem';
+import { createStatusItem, showBadge } from './statusItem';
 import { ConfigStore } from './store';
 import { ConfigTreeProvider } from './treeProvider';
 
@@ -26,10 +26,12 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const overview = new ConfigTreeProvider(store, ({ snapshot, problems, pathsLookedUp }) => buildOverview(snapshot, problems, pathsLookedUp));
   const effective = new ConfigTreeProvider(store, ({ snapshot }) => buildEffective(snapshot));
+  const overviewView = vscode.window.createTreeView('configStudio.overview', { treeDataProvider: overview, showCollapseAll: true });
   context.subscriptions.push(
     overview,
     effective,
-    vscode.window.createTreeView('configStudio.overview', { treeDataProvider: overview, showCollapseAll: true }),
+    overviewView,
+    showBadge(overviewView, store),
     vscode.window.createTreeView('configStudio.effective', { treeDataProvider: effective, showCollapseAll: true }),
   );
 

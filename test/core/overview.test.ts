@@ -57,7 +57,7 @@ describe('overview of the fixtures', () => {
     const groups = buildOverview(both, [{ file: both.shared.files[0]!.path, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, severity: 'warning', code: 'x', message: 'x' }]);
     assert.deepEqual(
       groups.map((n) => `${n.label} ${n.icon}`),
-      ['Settings files settings-gear', 'Permission rules shield', 'Hooks zap', 'MCP servers plug', 'Agents hubot', 'Skills mortar-board', 'Commands terminal', 'CLAUDE.md and rules book', 'Plugins extensions', 'Files with problems warning', 'Not included info'],
+      ['Needs attention warning', 'Settings files settings-gear', 'Permission rules shield', 'Hooks zap', 'MCP servers plug', 'Agents hubot', 'Skills mortar-board', 'Commands terminal', 'CLAUDE.md and rules book', 'Plugins extensions', 'What these views can\'t see info'],
     );
     const ids = flatten(groups).map((n) => n.id);
     assert.equal(new Set(ids).size, ids.length);
@@ -73,14 +73,14 @@ describe('overview of the fixtures', () => {
   test('settings sit below their file, strongest file first', () => {
     const files = section('files', shop);
     assert.deepEqual(rows(files), [
-      'managed-settings.json | Managed',
-      '10-retention.json | Managed',
-      'settings.local.json | Local',
-      'settings.json | Project',
-      'settings.json | User',
+      'Managed settings | managed-settings.json',
+      'Managed settings | 10-retention.json',
+      'Local settings | settings.local.json',
+      'Project settings | settings.json',
+      'User settings | settings.json',
       '.claude.json | User',
     ]);
-    assert.deepEqual(rows(child(files.children, 'settings.local.json')), ['model | haiku']);
+    assert.deepEqual(rows(child(files.children, 'Local settings')), ['model | haiku']);
   });
 
   test('rows open their file at the right line', () => {
@@ -119,14 +119,14 @@ describe('overview of the fixtures', () => {
 
   test('files with problems open at the problem', async () => {
     const problems = await findProblems(both, new GuardedFs(fixtures.dir), testRoots(fixtures.dir), { lookUpPaths: true });
-    const settings = section('files', both, problems).children!.find((n) => n.description === 'Project (broken) · skipped')!;
+    const settings = section('files', both, problems).children!.find((n) => n.description === 'settings.json · broken · skipped')!;
     assert.equal(settings.open!.range.start.line, 1);
   });
 
   test('with several folders open, rows name their folder', () => {
     const files = rows(section('files', both));
-    assert.ok(files.includes('settings.json | Project (shop)'));
-    assert.ok(files.includes('settings.json | User'));
+    assert.ok(files.includes('Project settings | settings.json · shop'));
+    assert.ok(files.includes('User settings | settings.json'));
   });
 
   test('ids are unique, and the same after another scan', async () => {
@@ -147,7 +147,27 @@ describe('overview of the fixtures', () => {
     const hooks = at('hooks').filter((n) => n.problem);
     assert.ok(hooks.some((n) => n.problem === 'error' && /Hook script not found: missing.sh/.test(n.tooltip!)));
     assert.ok(!hooks.some((n) => /hooks\/check\.sh/.test(n.description!)));
-    assert.equal(at('files').find((n) => n.description === 'Project')!.problem, 'error');
+    assert.equal(child(at('files'), 'Project settings').problem, 'error');
+  });
+
+  test('what needs attention comes first, errors before warnings, and opens at the problem', async () => {
+    const problems = await findProblems(both, new GuardedFs(fixtures.dir), testRoots(fixtures.dir), { lookUpPaths: true });
+    const [first] = buildOverview(both, problems);
+    assert.equal(first!.label, 'Needs attention');
+    assert.equal(first!.expanded, true);
+    const list = first!.children!;
+    assert.equal(list.length, problems.filter((p) => p.severity !== 'info').length);
+    assert.ok(list.map((n) => n.icon).join().match(/^(error,?)+(warning,?)+$/));
+    const script = list.find((n) => n.label === 'Hook script not found: missing.sh')!;
+    assert.ok(list.some((n) => n.label === 'reviewer: this agent isn\'t used here'));
+    assert.match(script.description!, /^\w+ settings( · \w+)?, line \d+$/);
+    assert.ok(problems.some((p) => p.file === script.open!.file && p.range === script.open!.range));
+    assert.ok(!JSON.stringify(buildOverview(both, problems)).includes('CANARY'));
+  });
+
+  test('without problems, and with notes only, nothing needs attention', () => {
+    const note = { file: both.shared.files[0]!.path, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, severity: 'info' as const, code: 'x', message: 'x' };
+    assert.equal(buildOverview(both, [note])[0]!.label, 'Settings files');
   });
 
   test('no secret is in any row', async () => {
@@ -173,7 +193,7 @@ test('with nothing found the tree is empty, so the welcome text shows', async ()
 
 test('says that hook scripts were not looked up', async () => {
   const snapshot = await scanFiles({ 'p/CLAUDE.md': '' }, ['p']);
-  const notes = (lookedUp: boolean) => child(buildOverview(snapshot, [], lookedUp), 'Not included').children!.map((n) => n.label).join();
+  const notes = (lookedUp: boolean) => child(buildOverview(snapshot, [], lookedUp), 'What these views can\'t see').children!.map((n) => n.label).join();
   assert.match(notes(false), /Missing hook scripts/);
   assert.doesNotMatch(notes(true), /hook scripts/);
 });

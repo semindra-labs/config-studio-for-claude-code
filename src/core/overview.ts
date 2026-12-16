@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import { oneLine } from './discover/context';
-import { problemLine } from './check/problems';
+import { needsAttention, problemLine } from './check/problems';
 import { formFiles } from './edit/form';
 import { plural } from './ladder';
 import { compare, group, location, projectNames, SCOPE_LABELS, SCOPE_ORDER, withIds, type TreeNode } from './tree';
@@ -60,12 +60,48 @@ export function buildOverview(snapshot: ConfigSnapshot, problems: readonly Probl
     if (section === 'permissions' || section === 'hooks' || section === 'mcp' || section === 'agents' || section === 'skills') node.add = section;
     return [kind === 'plugin' ? { ...node, tooltip: 'Plugins named in settings files. What a plugin contains is not listed.' } : node];
   });
-  const context = contextOf(snapshot, problems);
-  const bad = collect(snapshot, (l) => l.files, (f) => [f.path]).filter((f) => mark(context.byFile.get(f.value.path) ?? []).problem);
-  if (bad.length) groups.push(group('problems', 'Files with problems', 'warning', withIds('problems', bad, (f) => f.value.path, (id, f) => fileNode(id, f, context))));
   // With nothing found, the view shows its welcome text instead.
-  if (groups.length) groups.push(notIncluded(pathsLookedUp));
-  return groups;
+  if (groups.length) groups.push(notShown(snapshot, pathsLookedUp));
+  return [...attention(snapshot, problems), ...groups];
+}
+
+/** Every problem to fix, above everything else. */
+function attention(snapshot: ConfigSnapshot, problems: readonly Problem[]): TreeNode[] {
+  const list = needsAttention(problems);
+  if (!list.length) return [];
+  const files = new Map(collect(snapshot, (l) => l.files, (f) => [f.path]).map((f) => [f.value.path, f]));
+  const items = allLayers(snapshot).flatMap((l) => l.items);
+  const rows = withIds('attention', list, (p) => [p.file, p.range.start.line, p.range.start.character, p.code].join('|'), (id, p): TreeNode => {
+    const found = files.get(p.file);
+    const place = found ? [fileName(found.value), ...found.projects].join(' · ') : path.basename(p.file);
+    return {
+      id,
+      label: problemTitle(p, items),
+      description: `${place}, line ${p.range.start.line + 1}`,
+      tooltip: `${problemLine(p)}\n${location(p.file, p.range)}`,
+      icon: p.severity,
+      open: { file: p.file, range: p.range },
+    };
+  });
+  return [{ ...group('attention', 'Needs attention', list[0]!.severity, rows), expanded: true }];
+}
+
+/** The first sentence, with a name when it only says "this rule". The rest is in the tooltip. */
+function problemTitle(p: Problem, items: ConfigItem[]): string {
+  const text = oneLine((/^(.+?)[.]\s+(?=["A-Z])/.exec(p.message)?.[1] ?? p.message).replace(/\.$/, ''));
+  if (!/^(This|It|Its|Claude Code) /.test(text)) return text;
+  const own = items.filter((i) => i.origin.file === p.file);
+  const item =
+    own.find((i) => i.origin.range.start.line === p.range.start.line && i.origin.range.start.character === p.range.start.character) ??
+    own.find((i) => i.kind === 'agent' || i.kind === 'skill' || i.kind === 'command');
+  return item ? `${oneLine(item.name, 40)}: ${text.replace(/^(This|It|Its) /, (word) => word.toLowerCase())}` : text;
+}
+
+/** Files that share a name get one that tells them apart. */
+function fileName(file: SourceFile): string {
+  if (file.kind === 'settings') return `${SCOPE_LABELS[file.scope]} settings`;
+  const name = path.basename(file.path);
+  return file.kind === 'skill' ? `${path.basename(path.dirname(file.path))}/${name}` : name;
 }
 
 /** The rows of one type. Says what exists and where, and marks what is wrong. */
@@ -224,10 +260,12 @@ function fileNode(id: string, { value: file, projects }: Found<SourceFile>, cont
   const first = problems.find((p) => p.severity === 'error') ?? problems[0];
   const range = first?.range ?? { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
   const scope = scopeText(file.scope, projects);
+  // The scope leads for settings files, because most of them are called settings.json.
+  const named = file.kind === 'settings' ? [path.basename(file.path), ...(projects.length ? [projects.join(', ')] : [])] : [scope];
   return {
     id,
-    label: path.basename(file.path),
-    description: [scope, file.state !== 'ok' && (file.kind === 'settings' && file.scope !== 'managed' ? 'skipped' : 'has errors')].filter(Boolean).join(' · '),
+    label: file.kind === 'settings' ? fileName(file) : path.basename(file.path),
+    description: [...named, file.state !== 'ok' && (file.kind === 'settings' && file.scope !== 'managed' ? 'skipped' : 'has errors')].filter(Boolean).join(' · '),
     tooltip: [`${scope}: ${file.path}`, ...problems.map((p) => `Line ${p.range.start.line + 1}. ${problemLine(p)}`)].join('\n'),
     icon: file.scope === 'managed' ? 'lock' : 'json',
     open: { file: file.path, range },
@@ -236,10 +274,17 @@ function fileNode(id: string, { value: file, projects }: Found<SourceFile>, cont
   };
 }
 
-function notIncluded(pathsLookedUp: boolean): TreeNode {
-  const notes = ['The contents of plugins', 'Managed settings from the registry, macOS policy or a server', 'Command line options of a running session'];
+/** The limits of both views, said once. */
+function notShown(snapshot: ConfigSnapshot, pathsLookedUp: boolean): TreeNode {
+  const notes = [
+    'The contents of plugins',
+    'Managed settings from the registry, macOS policy or a server',
+    'Command line options, and environment variables set outside these files',
+    'Defaults of settings that no file sets',
+  ];
+  if (!snapshot.projects.length) notes.unshift('Project and Local files, because no folder is open');
   if (!pathsLookedUp) notes.unshift('Missing hook scripts, until you trust this folder in VS Code');
-  return { ...group('notIncluded', 'Not included', 'info', notes.map((label, n) => ({ id: `notIncluded/${n}`, label }))), description: '' };
+  return { ...group('notShown', 'What these views can\'t see', 'info', notes.map((label, n) => ({ id: `notShown/${n}`, label }))), description: '' };
 }
 
 function scopeText(scope: Scope, projects: string[]): string {

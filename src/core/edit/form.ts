@@ -7,7 +7,7 @@ import { AGENT_FORM, SETTINGS_FORM, type Field, type FieldGroup } from '../regis
 import { serverPrefix, TOOLS } from '../registry/tools';
 import { sessions } from '../session';
 import { ignoredReason, settingNote, strictRule } from '../settingRules';
-import { isEditableSettings, SCOPE_NAMES, SCOPE_ORDER } from '../tree';
+import { isEditableSettings, SCOPE_LABELS, SCOPE_ORDER } from '../tree';
 import type { ConfigSnapshot, Scope } from '../types';
 import { removeField, setField, type FieldValue } from './frontmatterEdit';
 import { EditError, removeValue, setValue } from './jsonEdit';
@@ -113,7 +113,7 @@ export function settingNotes(snapshot: ConfigSnapshot, { file, scope }: FormTarg
     const used = setting.sources.find((s) => s.state === 'used' && s.file !== file);
     if (here?.state === 'ignored') result.set(key, `Ignored in this file. ${here.reason ?? ''}`.trim());
     if (!used || here?.state === 'ignored') continue;
-    const name = SCOPE_NAMES[used.scope];
+    const name = SCOPE_LABELS[used.scope];
     if (setting.items) result.set(key, `Combined with the list from ${name} settings.`);
     else if (here) result.set(key, `Not in effect. ${name} settings win: ${oneLine(used.text, 60)}`);
     else {
