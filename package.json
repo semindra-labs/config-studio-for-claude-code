@@ -2,7 +2,7 @@
   "name": "config-studio-for-claude-code",
   "displayName": "Config Studio for Claude Code",
   "description": "See all your Claude Code configuration in one place: what is active, where it comes from, and what is wrong with it.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "publisher": "semindra-labs",
   "license": "MIT",
@@ -131,11 +131,25 @@
           "command": "configStudio.newSkill",
           "when": "viewItem == configStudio.add.skills",
           "group": "inline"
+        },
+        {
+          "command": "configStudio.editInForm",
+          "when": "viewItem == configStudio.form",
+          "group": "inline"
+        },
+        {
+          "command": "configStudio.editInForm",
+          "when": "viewItem == configStudio.form",
+          "group": "1_edit"
         }
       ],
       "commandPalette": [
         {
           "command": "configStudio.removeItem",
+          "when": "false"
+        },
+        {
+          "command": "configStudio.editInForm",
           "when": "false"
         }
       ],
@@ -238,6 +252,25 @@
         "category": "Config Studio",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(add)"
+      },
+      {
+        "command": "configStudio.editInForm",
+        "title": "Edit in Form",
+        "category": "Config Studio",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "configStudio.editSettings",
+        "title": "Edit Settings in Form...",
+        "category": "Config Studio",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "configStudio.editAgent",
+        "title": "Edit Agent in Form...",
+        "category": "Config Studio",
+        "enablement": "isWorkspaceTrusted"
       }
     ],
     "configuration": {

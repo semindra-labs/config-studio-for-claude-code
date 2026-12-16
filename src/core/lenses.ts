@@ -3,7 +3,7 @@ import { plural } from './ladder';
 import type { Source } from './merge';
 import { getEntry } from './parse/node';
 import { sessions, type Session } from './session';
-import { SCOPE_NAMES, SCOPE_ORDER } from './tree';
+import { isEditableSettings, SCOPE_NAMES, SCOPE_ORDER } from './tree';
 import type { ConfigSnapshot, Problem, Range, Scope } from './types';
 
 /** A short line above a place in a file. The text is safe to show. */
@@ -14,6 +14,8 @@ export interface Lens {
   key?: string;
   /** What to open when it is clicked, if it isn't about a setting. */
   open?: { file: string; range: Range };
+  /** Set on a value that hides one in another file and can be removed. */
+  override?: true;
 }
 
 /** What became of the values in each settings file, and of agents and skills with the same name. */
@@ -43,7 +45,8 @@ function settingLenses({ settings }: Session): [string, Lens][] {
     const used = setting.sources.filter((s) => s.state === 'used');
     return setting.sources.flatMap((source): [string, Lens][] => {
       const title = settingTitle(source, used, setting);
-      return title ? [[source.file, { range: source.range, title, key }]] : [];
+      const override = title !== undefined && source.state === 'used' && !setting.items && isEditableSettings(source.file, source.scope);
+      return title ? [[source.file, { range: source.range, title, key, ...(override ? { override: true as const } : {}) }]] : [];
     });
   });
 }

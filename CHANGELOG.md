@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Edit agents and settings files in a form. Open it with the pencil in Overview, **Edit in Form** above the file, or the Command Palette.
+- Forms say when another file sets the same value, and leave out settings that have no effect in that file.
+- Remove an override from Effective Config or from the line above it. You are told which value counts then.
+- The preview opens in a tab of its own and no longer closes the file you were looking at.
+- The quick fix for an agent's description also works for text on several lines.
+
 ## 0.3.0
 
 - Add hooks, MCP servers, agents and skills with **+** in Overview.

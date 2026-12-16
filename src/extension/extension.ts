@@ -10,6 +10,7 @@ import { openSettingsFile, showEffectiveValue, validateAll } from './commands';
 import { Creating } from './creating';
 import { ProblemDecorations } from './decorations';
 import { Editing, QuickFixes } from './editing';
+import { Forms } from './forms';
 import { LensProvider } from './lensProvider';
 import { publishProblems } from './problems';
 import { createStatusItem } from './statusItem';
@@ -21,7 +22,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const store = new ConfigStore(() => currentRoots(context));
   context.subscriptions.push(output, store, new ProblemDecorations(), publishProblems(store), createStatusItem(store), new LensProvider(store));
   const editing = new Editing(store, () => currentRoots(context), context.globalStorageUri);
-  context.subscriptions.push(editing, new Creating(editing, store, () => currentRoots(context)), new QuickFixes(store), registerCompletions(store));
+  context.subscriptions.push(editing, new Creating(editing, store, () => currentRoots(context)), new Forms(editing, store, () => currentRoots(context), context.extensionUri), new QuickFixes(store), registerCompletions(store));
 
   const overview = new ConfigTreeProvider(store, ({ snapshot, problems, pathsLookedUp }) => buildOverview(snapshot, problems, pathsLookedUp));
   const effective = new ConfigTreeProvider(store, ({ snapshot }) => buildEffective(snapshot));

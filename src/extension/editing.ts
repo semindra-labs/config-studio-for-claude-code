@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { noEffectReason, skippedReason } from '../core/check/rules';
+import { afterRemoval } from '../core/effective';
 import { ignoredReason } from '../core/settingRules';
 import { settingsFileFor } from '../core/discover/settings';
 import { addToList, EditError, pathAt, removeHook, removeTrailingComma, removeValue, setValue, valueAt } from '../core/edit/jsonEdit';
@@ -8,11 +9,11 @@ import { maskFile } from '../core/edit/preview';
 import { ConfigWriter, type FileChange } from '../core/edit/writer';
 import { NodeFs } from '../core/fs';
 import { MASK } from '../core/redact';
-import { pathKey, type Roots } from '../core/roots';
+import { pathKey, type Platform, type Roots } from '../core/roots';
 import { projectNames, SCOPE_NAMES, type TreeNode } from '../core/tree';
 import { quoteValue } from '../core/edit/frontmatterEdit';
 import { newScript } from '../core/edit/create';
-import type { Position, Scope } from '../core/types';
+import type { ConfigSnapshot, Position, Scope } from '../core/types';
 import type { FixTarget } from './creating';
 import type { ConfigStore, State } from './store';
 
@@ -97,15 +98,16 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     const before = await this.read(target.file);
     const edit = addToList(before ?? '', ['permissions', behavior.key], rule.trim());
     if (!edit.changed) throw new EditError(`This ${behavior.key} rule is already in ${SCOPE_NAMES[target.scope]} settings.`);
-    const note = before === undefined && target.scope === 'local' ? ' This makes a new file. Check that git ignores it.' : before === undefined ? ' This makes a new file.' : '';
-    await this.propose(`Add ${behavior.key} rule`, [{ file: target.file, before, after: edit.text }], `Add this ${behavior.key} rule to ${SCOPE_NAMES[target.scope]} settings?${note}`);
+    await this.propose(`Add ${behavior.key} rule`, [{ file: target.file, before, after: edit.text }], `Add this ${behavior.key} rule to ${SCOPE_NAMES[target.scope]} settings?${newFileNote(before, target.scope)}`);
   }
 
   private async remove(target: Target | undefined): Promise<void> {
     if (!target) return;
     const { before, place } = await this.locate(target);
     const edit = target.kind === 'hook' ? removeHook(before, place) : removeValue(before, place);
-    await this.propose(`Remove ${NOUNS[target.kind]}`, [{ file: target.file, before, after: edit.text }], `Remove this ${NOUNS[target.kind]} from ${path.basename(target.file)}?`);
+    const { snapshot } = await this.store.get();
+    const next = target.kind === 'setting' ? afterRemoval(snapshot, fileIn(snapshot, target.file, this.getRoots().platform), target.at) : '';
+    await this.propose(`Remove ${NOUNS[target.kind]}`, [{ file: target.file, before, after: edit.text }], `Remove this ${NOUNS[target.kind]} from ${path.basename(target.file)}?${next && ` ${next}`}`);
   }
 
   private async moveToUser(target: Target | undefined): Promise<void> {
@@ -200,7 +202,8 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     });
     const [only] = sides;
     const name = `${title} (preview)`;
-    if (sides.length === 1 && only) await vscode.commands.executeCommand('vscode.diff', only.left, only.right, name, { preview: true });
+    // In a tab of its own. A preview tab would replace the file the user has open.
+    if (sides.length === 1 && only) await vscode.commands.executeCommand('vscode.diff', only.left, only.right, name, { preview: false });
     else await vscode.commands.executeCommand('vscode.changes', name, sides.map((s) => [s.file, s.left, s.right]));
     try {
       const answer = await vscode.window.showInformationMessage(hiddenChange ? `${question} Values shown as ${MASK} change too.` : question, 'Apply', 'Cancel');
@@ -216,6 +219,17 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
       await this.store.refresh();
     }
   }
+}
+
+export function newFileNote(before: string | undefined, scope: Scope): string {
+  if (before !== undefined) return '';
+  return scope === 'local' ? ' This makes a new file. Check that git ignores it.' : ' This makes a new file.';
+}
+
+/** The path as the scan wrote it. VS Code can give the same path with another case for the drive. */
+function fileIn({ shared, projects }: ConfigSnapshot, file: string, platform: Platform): string {
+  const key = pathKey(file, platform);
+  return [shared, ...projects].flatMap((l) => l.files).find((f) => pathKey(f.path, platform) === key)?.path ?? file;
 }
 
 /** From a tree row or a quick fix. */

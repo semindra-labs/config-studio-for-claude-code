@@ -3,8 +3,9 @@ import { oneLine } from './discover/context';
 import type { EffectiveRule, EffectiveSetting, Source } from './merge';
 import { isRecognised } from './registry/settings';
 import { sessions, type Session } from './session';
-import { compare, group, location, projectNames, SCOPE_LABELS, withIds, type TreeNode } from './tree';
-import type { ConfigLayer, ConfigSnapshot, ProjectLayer, Scope, SourceFile } from './types';
+import { strictRule } from './settingRules';
+import { compare, group, isEditableSettings, location, projectNames, SCOPE_LABELS, SCOPE_NAMES, withIds, type TreeNode } from './tree';
+import type { ConfigLayer, ConfigSnapshot, Position, ProjectLayer, Scope, SourceFile } from './types';
 
 const BEHAVIORS = [
   ['deny', 'Deny', 'checked first'],
@@ -23,6 +24,24 @@ export function buildEffective(snapshot: ConfigSnapshot): TreeNode[] {
     const children = sessionNodes(`${project.dir}|`, all[n]!);
     return children.length ? [{ ...group(`project/${project.dir}`, names[n]!, 'folder', children), description: '', tooltip: project.dir }] : [];
   });
+}
+
+/** What happens to a setting when its value in this file goes. Safe to show, and empty when no other file sets it. */
+export function afterRemoval(snapshot: ConfigSnapshot, file: string, at: Position): string {
+  const texts = sessions(snapshot).flatMap(({ settings }) =>
+    settings.flatMap((setting) => {
+      const here = setting.sources.find((s) => s.file === file && s.range.start.line === at.line && s.range.start.character === at.character);
+      const others = setting.sources.filter((s) => s.state === 'overridden');
+      const [next] = others;
+      if (here?.state !== 'used' || setting.items) return [];
+      if (!next) return [''];
+      // With these, the strongest file doesn't simply win.
+      if (strictRule(setting.path.join('.'))) return [`It is also set in ${[...new Set(others.map((s) => SCOPE_NAMES[s.scope]))].join(' and ')} settings.`];
+      return [`The value from ${SCOPE_NAMES[next.scope]} settings then counts: ${oneLine(next.text, 60)}`];
+    }),
+  );
+  // With several folders open, a user setting can be replaced by something else in each.
+  return new Set(texts).size === 1 ? texts[0]! : '';
 }
 
 function sessionNodes(prefix: string, session: Session): TreeNode[] {
@@ -70,17 +89,21 @@ function settingNode(id: string, setting: EffectiveSetting): TreeNode {
     tooltip: [`${oneLine(name)}: ${text === undefined ? 'not applied' : oneLine(text)}`, ...sources.map(sourceLine), ...new Set(notes)].filter(Boolean).join('\n'),
   };
   if (setting.items?.length) {
-    const items = withIds(`${id}/item`, setting.items, (i) => i.text, (itemId, item) => listNode(itemId, item.text, item.sources));
+    const items = withIds(`${id}/item`, setting.items, (i) => i.text, (itemId, item) => listNode(itemId, item.text, item.sources, 'setting'));
     const ignored = sources.filter((s) => s.state === 'ignored');
-    return { ...result, children: [...items, ...withIds(`${id}/source`, ignored, (s) => s.file, sourceNode)] };
+    return { ...result, children: [...items, ...withIds(`${id}/source`, ignored, (s) => s.file, (rowId, s) => sourceNode(rowId, s, 'setting'))] };
   }
   const [only] = sources;
-  if (sources.length === 1 && only) return { ...result, open: { file: only.file, range: only.range } };
-  return { ...result, children: withIds(`${id}/source`, sources, (s) => s.file, sourceNode) };
+  if (sources.length === 1 && only) return { ...result, ...openSource(only, 'setting') };
+  return { ...result, children: withIds(`${id}/source`, sources, (s) => s.file, (rowId, s) => sourceNode(rowId, s, 'setting')) };
+}
+
+function openSource(source: Source, kind: 'setting' | 'rule'): Pick<TreeNode, 'open' | 'edit'> {
+  return { open: { file: source.file, range: source.range }, ...(isEditableSettings(source.file, source.scope) ? { edit: kind } : {}) };
 }
 
 /** One file that sets a value. */
-function sourceNode(id: string, source: Source): TreeNode {
+function sourceNode(id: string, source: Source, kind: 'setting' | 'rule'): TreeNode {
   const icons = { used: 'check', overridden: 'circle-outline', ignored: 'circle-slash' };
   return {
     id,
@@ -88,12 +111,12 @@ function sourceNode(id: string, source: Source): TreeNode {
     description: [oneLine(source.text), source.state, path.basename(source.file)].join(' · '),
     tooltip: [sourceLine(source), source.note].filter(Boolean).join('\n'),
     icon: icons[source.state],
-    open: { file: source.file, range: source.range },
+    ...openSource(source, kind),
   };
 }
 
 /** A list entry or a permission rule. With several sources, each can be opened. */
-function listNode(id: string, text: string, sources: Source[]): TreeNode {
+function listNode(id: string, text: string, sources: Source[], kind: 'setting' | 'rule'): TreeNode {
   const used = sources.filter((s) => s.state === 'used');
   const notes = new Set(sources.map((s) => s.note));
   const result: TreeNode = {
@@ -104,8 +127,8 @@ function listNode(id: string, text: string, sources: Source[]): TreeNode {
     ...(used.length ? {} : { icon: 'circle-slash' }),
   };
   const [first] = sources;
-  if (sources.length === 1 && first) return { ...result, open: { file: first.file, range: first.range } };
-  return { ...result, children: withIds(`${id}/source`, sources, (s) => s.file, sourceNode) };
+  if (sources.length === 1 && first) return { ...result, ...openSource(first, kind) };
+  return { ...result, children: withIds(`${id}/source`, sources, (s) => s.file, (rowId, s) => sourceNode(rowId, s, kind)) };
 }
 
 function rulesNode(prefix: string, rules: EffectiveRule[]): TreeNode {
@@ -113,7 +136,7 @@ function rulesNode(prefix: string, rules: EffectiveRule[]): TreeNode {
   const children = BEHAVIORS.flatMap(([behavior, label, order]) => {
     const own = rules.filter((r) => r.behavior === behavior);
     if (!own.length) return [];
-    const rows = withIds(`${id}/${behavior}`, own, (r) => r.text, (rowId, r) => listNode(rowId, r.text, r.sources));
+    const rows = withIds(`${id}/${behavior}`, own, (r) => r.text, (rowId, r) => listNode(rowId, r.text, r.sources, 'rule'));
     return [{ ...group(`${id}/${behavior}`, label, undefined, rows), description: `${own.length} · ${order}` }];
   });
   return {

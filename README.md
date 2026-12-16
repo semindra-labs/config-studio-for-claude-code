@@ -44,8 +44,10 @@ Settings that Config Studio doesn't know are marked "unrecognised", not reported
 
 ## Making changes
 
+- **Edit in a form:** point at an agent or a settings file in Overview and click the pencil. You can also click **Edit in Form** above the open file.
 - **Add:** click **+** in Overview to add a permission rule, hook, MCP server, agent or skill. You are asked for each part, and mistakes are pointed out as you type.
-- **Remove** a rule, setting, hook or MCP server: right-click it in Overview.
+- **Remove** a rule, setting, hook or MCP server: right-click it in Overview. Rules and settings can be removed in Effective Config too.
+- **Remove an override:** click **Remove override...** above a value that hides one in another file.
 - **Quick fixes:** on a problem, press `Ctrl+.` (`Cmd+.` on macOS). Depending on the problem, you can:
   - remove a trailing comma, a rule, a setting, a hook or a server
   - move a setting to your User settings
@@ -53,6 +55,8 @@ Settings that Config Studio doesn't know are marked "unrecognised", not reported
   - add an agent's missing name or description, or put a value in quotes
   - add a missing `type` to an MCP server
 - **Tool names:** in the `tools` fields of agents, skills and commands, tool names are suggested after a space or comma. Press `Ctrl+Space` to see them at any time.
+
+A form shows the fields of an agent, or the most used settings, and what other files do with them. **Review Changes...** opens the preview. Anything the form doesn't show, such as hooks, `env` and an agent's instructions, is listed by name and stays as it is. A value that looks like a secret isn't shown and can only be changed in the file.
 
 Every change works the same way: you see a preview and choose **Apply**. Before an existing file is changed, a backup is saved. If the file changed in the meantime, nothing is written. **Restore Backup...** brings back an earlier version. The last 20 backups of each file are kept.
 
@@ -74,6 +78,8 @@ Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS) and type **
 | Add MCP Server... | Add a server to the project's `.mcp.json` |
 | New Agent... | Create an agent for this project or for all your projects |
 | New Skill... | Create a skill for this project or for all your projects |
+| Edit Settings in Form... | Change the most used settings of a settings file |
+| Edit Agent in Form... | Change an agent's tools, model, permissions and more |
 | Restore Backup... | Bring back a file as it was before a change |
 | Show Configuration Summary | Print counts and files with errors to the Output panel |
 | Refresh | Read all files again. Most changes are picked up by themselves |

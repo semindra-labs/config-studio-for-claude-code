@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { oneLine } from './discover/context';
 import { problemLine } from './check/problems';
+import { formFiles } from './edit/form';
 import { plural } from './ladder';
 import { compare, group, location, projectNames, SCOPE_LABELS, SCOPE_ORDER, withIds, type TreeNode } from './tree';
 import type { ConfigItem, ConfigLayer, ConfigSnapshot, FileKind, ItemKind, Position, Problem, Scope, SourceFile } from './types';
@@ -59,7 +60,7 @@ export function buildOverview(snapshot: ConfigSnapshot, problems: readonly Probl
     if (section === 'permissions' || section === 'hooks' || section === 'mcp' || section === 'agents' || section === 'skills') node.add = section;
     return [kind === 'plugin' ? { ...node, tooltip: 'Plugins named in settings files. What a plugin contains is not listed.' } : node];
   });
-  const context: Context = { byFile: groupByFile(problems) };
+  const context = contextOf(snapshot, problems);
   const bad = collect(snapshot, (l) => l.files, (f) => [f.path]).filter((f) => mark(context.byFile.get(f.value.path) ?? []).problem);
   if (bad.length) groups.push(group('problems', 'Files with problems', 'warning', withIds('problems', bad, (f) => f.value.path, (id, f) => fileNode(id, f, context))));
   // With nothing found, the view shows its welcome text instead.
@@ -73,7 +74,7 @@ export function buildSection(section: Section, snapshot: ConfigSnapshot, problem
   const all = collect(snapshot, (l) => l.items, (i) => [i.kind, i.origin.file, JSON.stringify(i.origin.range), i.name, i.onDemand]);
   const items = all.filter((f) => f.value.kind === kind);
   const files = collect(snapshot, (l) => l.files, (f) => [f.path]).filter((f) => fileKinds.includes(f.value.kind));
-  const context: Context = { byFile: groupByFile(problems) };
+  const context = contextOf(snapshot, problems);
 
   const rows = section === 'files' ? fileRows(files, items, context) : kindRows(kind, items, context);
   if (section !== 'files') {
@@ -96,6 +97,11 @@ export function countItems(section: Section, snapshot: ConfigSnapshot): number {
 
 interface Context {
   byFile: Map<string, Problem[]>;
+  forms: ReadonlyMap<string, unknown>;
+}
+
+function contextOf(snapshot: ConfigSnapshot, problems: readonly Problem[]): Context {
+  return { byFile: groupByFile(problems), forms: formFiles(snapshot) };
 }
 
 function kindRows(kind: ItemKind, items: Found<ConfigItem>[], context: Context): TreeNode[] {
@@ -191,6 +197,7 @@ function itemNode(id: string, found: Found<ConfigItem>, context: Context, showSc
     icon: ignored ? 'circle-slash' : unrecognised ? 'question' : ICONS[item.kind],
     open: { file: item.origin.file, range: item.origin.range },
     ...editable(item),
+    ...(item.kind === 'agent' && context.forms.has(item.origin.file) ? { form: true as const } : {}),
     ...mark(problems),
   };
 }
@@ -224,6 +231,7 @@ function fileNode(id: string, { value: file, projects }: Found<SourceFile>, cont
     tooltip: [`${scope}: ${file.path}`, ...problems.map((p) => `Line ${p.range.start.line + 1}. ${problemLine(p)}`)].join('\n'),
     icon: file.scope === 'managed' ? 'lock' : 'json',
     open: { file: file.path, range },
+    ...(context.forms.has(file.path) ? { form: true as const } : {}),
     ...mark(problems),
   };
 }

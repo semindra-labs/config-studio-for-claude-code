@@ -19,6 +19,8 @@ export interface TreeNode {
   edit?: 'rule' | 'setting' | 'hook' | 'server';
   /** Set on a heading when Config Studio can add something below it. */
   add?: 'permissions' | 'hooks' | 'mcp' | 'agents' | 'skills';
+  /** Set when the file at `open` can be edited in a form. */
+  form?: true;
 }
 
 export const SCOPE_LABELS: Record<Scope, string> = { managed: 'Managed', local: 'Local', project: 'Project', user: 'User' };
@@ -39,6 +41,11 @@ export function location(file: string, range: Range): string {
 export function projectNames(dirs: string[]): string[] {
   const short = dirs.map((d) => path.basename(d) || d);
   return short.map((name, n) => (short.filter((s) => s === name).length > 1 ? dirs[n]! : name));
+}
+
+/** Settings files that Config Studio changes. */
+export function isEditableSettings(file: string, scope: Scope): boolean {
+  return scope !== 'managed' && /^settings(\.local)?\.json$/.test(path.basename(file));
 }
 
 /** Builds rows with ids that stay unique when two rows have the same key. */
