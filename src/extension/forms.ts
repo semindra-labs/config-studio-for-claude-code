@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { applyForm, buildForm, formFiles, readChanges, settingNotes, type FormTarget } from '../core/edit/form';
+import { applyForm, buildForm, formFiles, readChanges, settingNotes, skillNames, type FormTarget } from '../core/edit/form';
 import { EditError } from '../core/edit/jsonEdit';
 import { pathKey, type Roots } from '../core/roots';
 import { projectNames, SCOPE_LABELS, type TreeNode } from '../core/tree';
@@ -142,7 +142,7 @@ export class Forms implements vscode.Disposable {
       if (text === undefined && kind === 'agent') return { ...shown, error: 'This file no longer exists.' };
       const state = await this.store.get();
       const notes = kind === 'settings' ? settingNotes(state.snapshot, target) : undefined;
-      return { ...shown, isNew: text === undefined, view: buildForm(target, text ?? '', serverNames(state), notes) };
+      return { ...shown, isNew: text === undefined, view: buildForm(target, text ?? '', { servers: serverNames(state), skills: skillNames(state.snapshot) }, notes) };
     } catch (e) {
       // Other errors can quote a file, so only our own text is shown.
       return { ...shown, error: e instanceof EditError ? e.message : 'This file could not be read.' };

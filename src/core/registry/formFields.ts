@@ -5,6 +5,8 @@ export interface Option {
   label: string;
   /** Shown while it is chosen. */
   about?: string;
+  /** Tools only: the heading it is listed under. */
+  group?: string;
 }
 
 export interface Field {
@@ -56,8 +58,8 @@ export const AGENT_FORM: FieldGroup[] = [
     title: 'Tools',
     fields: [
       { key: 'tools', label: 'Allowed tools', about: 'With none chosen, the agent can use every tool.', type: 'tools' },
-      { key: 'disallowedTools', label: 'Blocked tools', about: 'One on each line. They are taken away even when they are allowed above. An entry such as Bash(git push *) blocks the whole tool.', type: 'list' },
-      { key: 'skills', label: 'Skills to load at the start', about: 'One name on each line. Their full text is loaded each time the agent starts.', type: 'list' },
+      { key: 'disallowedTools', label: 'Blocked tools', about: 'They are taken away even when they are allowed above. An entry such as Bash(git push *) blocks the whole tool.', type: 'list' },
+      { key: 'skills', label: 'Skills to load at the start', about: 'Their full text is loaded each time the agent starts.', type: 'list' },
     ],
   },
   {
@@ -115,7 +117,7 @@ export const SETTINGS_FORM: FieldGroup[] = [
         { value: 'dontAsk', label: 'dontAsk', about: 'Refuses everything it would have to ask for.' },
         { value: 'bypassPermissions', label: 'bypassPermissions', about: 'Runs everything without asking.' },
       ]),
-      { key: 'permissions.additionalDirectories', label: 'More folders', about: 'Folders outside the project that Claude can use. One on each line.', type: 'list' },
+      { key: 'permissions.additionalDirectories', label: 'More folders', about: 'Folders outside the project that Claude can use.', type: 'list' },
       onOff('permissions.blockReadsOutsideWorkingDirectories', 'Block reading outside the working folders', 'On in any file turns it on. Shell commands aren\'t blocked the same way.'),
       onOff('permissions.blockWritesOutsideWorkingDirectories', 'Block writing outside the working folders', 'On in any file turns it on.'),
       choice('permissions.disableBypassPermissionsMode', 'bypassPermissions mode', 'Whether a session can use the mode that never asks.', [{ value: 'disable', label: 'Not allowed' }]),
@@ -135,7 +137,7 @@ export const SETTINGS_FORM: FieldGroup[] = [
       onOff('enableAllProjectMcpServers', 'Approve all MCP servers in .mcp.json', 'On: Claude Code starts them without asking you first.'),
       onOff('disableAllHooks', 'Turn off hooks', 'On: hooks, the status line and file suggestion commands don\'t run. Managed hooks still do.'),
       onOff('autoMemoryEnabled', 'Auto memory', 'On by default. Claude keeps notes about the project between sessions.'),
-      { key: 'claudeMdExcludes', label: 'CLAUDE.md files to skip', about: 'Full paths or patterns, one on each line.', type: 'list' },
+      { key: 'claudeMdExcludes', label: 'CLAUDE.md files to skip', about: 'Full paths or patterns.', type: 'list' },
       onOff('includeGitInstructions', 'Git instructions', 'On by default. Off leaves out the built-in commit and pull request steps, and the git status.'),
       onOff('respectGitignore', 'Hide ignored files in the @ picker', 'On by default.'),
     ],

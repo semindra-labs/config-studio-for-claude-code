@@ -4,7 +4,7 @@ import { parseJson } from '../parse/json';
 import { effectiveEntries, getNode, toValue, type ValueNode } from '../parse/node';
 import { maskValue } from '../redact';
 import { AGENT_FORM, SETTINGS_FORM, type Field, type FieldGroup } from '../registry/formFields';
-import { serverPrefix, TOOLS } from '../registry/tools';
+import { SERVER_GROUP, serverPrefix, TOOLS } from '../registry/tools';
 import { sessions } from '../session';
 import { ignoredReason, settingNote, strictRule } from '../settingRules';
 import { isEditableSettings, SCOPE_LABELS, SCOPE_ORDER } from '../tree';
@@ -27,13 +27,19 @@ export interface FormView {
 }
 
 export interface FieldView extends Omit<Field, 'options'> {
-  options?: { value: string; label: string; about?: string }[];
+  options?: { value: string; label: string; about?: string; group?: string }[];
   /** As text, and empty when it isn't set. A list has one entry on each line. */
   value: string;
   /** Why it can only be changed in the file. */
   locked?: string;
   /** What other files do with the same setting. */
   note?: string;
+}
+
+/** Names to offer in the form. */
+export interface KnownNames {
+  servers?: readonly string[];
+  skills?: readonly string[];
 }
 
 /** From the form page: the text a field had, and the new one. */
@@ -55,12 +61,12 @@ export function formFiles(snapshot: ConfigSnapshot): Map<string, FormTarget> {
   return result;
 }
 
-export function buildForm(target: FormTarget, text: string, servers: readonly string[] = [], notes: ReadonlyMap<string, string> = new Map()): FormView {
+export function buildForm(target: FormTarget, text: string, known: KnownNames = {}, notes: ReadonlyMap<string, string> = new Map()): FormView {
   const root = readRoot(target, text);
   const groups = groupsFor(target, root).map((g) => ({
     title: g.title,
     fields: g.fields.map((field) => {
-      const view = fieldView(target, field, root, servers);
+      const view = fieldView(target, field, root, known);
       const general = target.kind === 'settings' && view.value ? settingNote(field.key.split('.')) : undefined;
       const note = [notes.get(field.key), general].filter(Boolean).join(' ');
       return note ? { ...view, note } : view;
@@ -79,7 +85,7 @@ export function applyForm(target: FormTarget, text: string, changes: FormChanges
   for (const [key, { from, to }] of Object.entries(changes)) {
     const field = fields.find((f) => f.key === key);
     if (!field) throw new EditError('This field can\'t be changed here.');
-    const view = fieldView(target, field, root, []);
+    const view = fieldView(target, field, root, {});
     if (view.locked) throw new EditError(`"${field.label}" can only be changed in the file.`);
     if (view.value !== from) throw new EditError(`"${field.label}" changed in the file in the meantime. Check its value and try again.`);
     if (to === from) continue;
@@ -178,17 +184,13 @@ function groupsFor({ kind, scope }: FormTarget, root: ValueNode | undefined): Fi
   })).filter((g) => g.fields.length);
 }
 
-function fieldView({ kind }: FormTarget, field: Field, root: ValueNode | undefined, servers: readonly string[]): FieldView {
+function fieldView({ kind }: FormTarget, field: Field, root: ValueNode | undefined, known: KnownNames): FieldView {
   const { options, ...rest } = field;
   const view: FieldView = { ...rest, value: '' };
   if (options) view.options = options.map((o) => ({ ...o, value: String(o.value) }));
-  if (field.type === 'tools') {
-    const own = servers.flatMap((server) => {
-      const prefix = serverPrefix(server);
-      return prefix ? [{ value: `${prefix}__*`, label: `${prefix}__*`, about: 'Every tool of this MCP server' }] : [];
-    });
-    view.options = [...TOOLS.map((t) => ({ value: t.name, label: t.name, about: t.about })), ...own];
-  }
+  if (field.type === 'tools') view.options = toolOptions(known);
+  if (kind === 'agent' && field.key === 'disallowedTools') view.suggestions = toolOptions(known).map((o) => o.value);
+  if (kind === 'agent' && field.key === 'skills') view.suggestions = [...(known.skills ?? [])];
   const keys = field.key.split('.');
   const node = getNode(root, ...keys);
   if (!node || (node.kind === 'scalar' && node.value === null)) return view;
@@ -216,6 +218,20 @@ function fieldView({ kind }: FormTarget, field: Field, root: ValueNode | undefin
       return { ...view, value: list.join('\n') };
     }
   }
+}
+
+function toolOptions({ servers = [] }: KnownNames): NonNullable<FieldView['options']> {
+  const own = servers.flatMap((server) => {
+    const prefix = serverPrefix(server);
+    return prefix ? [{ value: `${prefix}__*`, label: server, about: `Every tool of this MCP server: ${prefix}__*`, group: SERVER_GROUP }] : [];
+  });
+  return [...TOOLS.map((t) => ({ value: t.name, label: t.name, about: t.about, group: t.group })), ...own];
+}
+
+/** Skills an agent can load from the start. Those in subfolders aren't there yet at that time. */
+export function skillNames(snapshot: ConfigSnapshot): string[] {
+  const skills = [snapshot.shared, ...snapshot.projects].flatMap((l) => l.items).filter((i) => i.kind === 'skill' && i.status !== 'ignored' && !i.onDemand);
+  return [...new Set(skills.map((i) => oneLine(i.name)))].sort();
 }
 
 function parseField({ kind }: FormTarget, field: Field, typed: string, before: string): { value: FieldValue | undefined } | { problem: string } {

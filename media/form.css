@@ -17,11 +17,49 @@ h1 {
 }
 
 h2 {
-  margin: 26px 0 6px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--vscode-panel-border, transparent);
+  margin: 0;
   font-size: 1.1em;
   font-weight: 600;
+}
+
+details,
+section {
+  margin-top: 18px;
+}
+
+summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: -16px;
+  padding: 4px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-right: 1px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(-45deg);
+}
+
+details[open] > summary::before {
+  transform: translateY(-3px) rotate(45deg);
+}
+
+details[open] > summary {
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--vscode-panel-border, transparent);
+}
+
+.count,
+.grouptitle {
+  color: var(--vscode-descriptionForeground);
 }
 
 p {
@@ -131,15 +169,64 @@ textarea::placeholder {
 
 .tools {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+  gap: 4px 12px;
+}
+
+.toolgroup {
+  display: grid;
+  grid-template-columns: 130px 1fr;
   gap: 2px 12px;
-  margin: 5px 0 3px;
+  margin-top: 9px;
+}
+
+@media (max-width: 480px) {
+  .toolgroup {
+    grid-template-columns: 1fr;
+  }
+}
+
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries li,
+.add {
+  display: flex;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.toolgroup .entries:empty + .add {
+  margin-top: 0;
+}
+
+.entries input[type='text'],
+.add input[type='text'] {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-width: 420px;
+  margin: 0;
+}
+
+button.icon {
+  padding: 4px 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--vscode-icon-foreground, inherit);
+}
+
+button.icon:hover {
+  background: var(--vscode-toolbar-hoverBackground);
 }
 
 .tool {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -147,8 +234,35 @@ textarea::placeholder {
   overflow-wrap: anywhere;
 }
 
+/* Drawn here because the browser's own box is white on a dark theme. */
 .tool input {
-  accent-color: var(--vscode-button-background);
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--vscode-checkbox-border, var(--vscode-descriptionForeground));
+  border-radius: 3px;
+  background: var(--vscode-checkbox-background);
+  color: var(--vscode-checkbox-foreground, var(--vscode-foreground));
+  appearance: none;
+  cursor: pointer;
+}
+
+.tool input:checked {
+  border-color: var(--vscode-button-background);
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.tool input:checked::before {
+  content: '';
+  width: 4px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
 }
 
 footer {
@@ -158,8 +272,9 @@ footer {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 24px;
-  padding: 12px 0;
+  /* Wide enough to cover the arrows of the sections behind it. */
+  margin: 24px 0 0 -20px;
+  padding: 12px 0 12px 20px;
   border-top: 1px solid var(--vscode-panel-border, transparent);
   background: var(--vscode-editor-background);
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- In the form of an agent, tools are in groups: read and search, change files, run commands, web and more. MCP servers are listed by name. "New Agent..." uses the same groups.
+- Lists have a row for each entry, with **Add** and remove buttons, in place of a box with one entry on each line. Tools to block and skills to load are suggested.
+- Sections with nothing set start closed, and each section says how many fields are set.
+- Checkboxes follow the VS Code theme.
+
 ## 0.5.0
 
 - Overview starts with **Needs attention**, a list of problems to fix. It replaces "Files with problems".

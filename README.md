@@ -71,9 +71,9 @@ Settings that the extension doesn't know are marked "unrecognised", not reported
   - add a missing `type` to an MCP server
 - **Tool names:** in the `tools` fields of agents, skills and commands, tool names are suggested after a space or comma. Press `Ctrl+Space` to see them at any time.
 
-A form shows the fields of an agent, or the most used settings, and what other files do with them. **Review Changes...** opens the preview.
+A form shows the fields of an agent, or the most used settings, and what other files do with them. Sections with nothing set start closed. **Review Changes...** opens the preview.
 
-![The form of an agent, with boxes for the tools it may use. Two changes are not saved yet.](docs/media/form.png)
+![The form of an agent, with the tools it may use in groups. Two changes are not saved yet.](docs/media/form.png)
 
 Anything the form doesn't show, such as hooks, `env` and an agent's instructions, is listed by name and stays as it is. A value that looks like a secret isn't shown and can only be changed in the file.
 
@@ -138,7 +138,7 @@ You need Node.js 20 or later.
 npm install
 npm test
 npm run package
-code --install-extension releases/config-studio-for-claude-code-0.5.0.vsix
+code --install-extension releases/config-studio-for-claude-code-0.6.0.vsix
 ```
 
 The package goes to `releases/`, with the version in its name.

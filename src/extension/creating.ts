@@ -7,7 +7,7 @@ import { quoteValue, setField } from '../core/edit/frontmatterEdit';
 import { addHook, EditError, pathAt, setValue, valueAt } from '../core/edit/jsonEdit';
 import { maskText } from '../core/redact';
 import { HOOK_EVENTS, matcherProblem } from '../core/registry/hookEvents';
-import { serverPrefix, TOOLS } from '../core/registry/tools';
+import { SERVER_GROUP, serverPrefix, TOOLS } from '../core/registry/tools';
 import { containsPath, type Roots } from '../core/roots';
 import { projectNames, SCOPE_LABELS } from '../core/tree';
 import type { ItemKind, Position, Problem } from '../core/types';
@@ -57,7 +57,9 @@ export class Creating implements vscode.Disposable {
       const prefix = serverPrefix(server);
       return prefix ? [{ label: `${prefix}__*`, description: 'Every tool of this MCP server' }] : [];
     });
-    const tools = await vscode.window.showQuickPick([...TOOLS.map((t) => ({ label: t.name, description: t.about })), ...servers], {
+    const line = (label: string): vscode.QuickPickItem => ({ label, kind: vscode.QuickPickItemKind.Separator });
+    const listed = TOOLS.flatMap((t, n) => [...(t.group === TOOLS[n - 1]?.group ? [] : [line(t.group)]), { label: t.name, description: t.about }]);
+    const tools = await vscode.window.showQuickPick([...listed, ...(servers.length ? [line(SERVER_GROUP)] : []), ...servers], {
       title: 'New Agent (3/4)',
       placeHolder: 'Choose the tools it may use. Choose none to give it every tool',
       canPickMany: true,

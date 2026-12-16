@@ -1,4 +1,4 @@
-import { serverPrefix, TOOLS, type Tool } from './registry/tools';
+import { SERVER_GROUP, serverPrefix, TOOLS, type Tool } from './registry/tools';
 import type { Position } from './types';
 
 export interface ToolCompletion {
@@ -30,7 +30,7 @@ export function completeTools(lines: readonly string[], { line, character }: Pos
   const used = new Set(list.join('\n').replace(FIELD, '').match(/[\w*-]+/g) ?? []);
   const own = servers.flatMap((server) => {
     const prefix = serverPrefix(server);
-    return prefix ? [{ name: `${prefix}__*`, about: `Every tool of the MCP server ${server}` }] : [];
+    return prefix ? [{ name: `${prefix}__*`, about: `Every tool of the MCP server ${server}`, group: SERVER_GROUP }] : [];
   });
   return { start: character - typed.length, tools: [...TOOLS, ...own].filter((t) => !used.has(t.name)) };
 }

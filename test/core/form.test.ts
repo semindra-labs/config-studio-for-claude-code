@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, test } from 'node:test';
-import { applyForm, buildForm, formFiles, readChanges, settingNotes, splitList, type FieldView, type FormTarget } from '../../src/core/edit/form';
+import { applyForm, buildForm, formFiles, readChanges, settingNotes, skillNames, splitList, type FieldView, type FormTarget } from '../../src/core/edit/form';
 import { removeField, setField } from '../../src/core/edit/frontmatterEdit';
 import { EditError } from '../../src/core/edit/jsonEdit';
 import { afterRemoval, buildEffective } from '../../src/core/effective';
@@ -44,7 +44,7 @@ describe('agent form', () => {
   const text = '---\nname: reviewer\ndescription: Reviews code\ntools: Read, Bash(git diff, git log)\nmodel: opus # fast enough\nhooks:\n  Stop: []\n---\n\nBody\n---\nMore\n';
 
   test('shows every field, and names what it leaves out', () => {
-    const form = buildForm(AGENT, text, ['github', 'bad name']);
+    const form = buildForm(AGENT, text, { servers: ['github', 'bad name'], skills: ['deploy'] });
     const fields = form.groups.flatMap((g) => g.fields);
     assert.equal(fields.length, AGENT_FORM.flatMap((g) => g.fields).length);
     assert.equal(field(AGENT, text, 'tools').value, 'Read\nBash(git diff, git log)');
@@ -53,6 +53,14 @@ describe('agent form', () => {
     const tools = fields.find((f) => f.key === 'tools')?.options?.map((o) => o.value) ?? [];
     assert.ok(tools.includes('Read') && tools.includes('mcp__github__*'));
     assert.ok(!tools.some((t) => t.includes('bad name')));
+    assert.deepEqual(fields.find((f) => f.key === 'skills')?.suggestions, ['deploy']);
+    assert.deepEqual(fields.find((f) => f.key === 'disallowedTools')?.suggestions, tools);
+  });
+
+  test('tools are in groups, and each group is in one place', () => {
+    const groups = field(AGENT, text, 'tools').options!.map((o) => o.group);
+    assert.ok(groups.every(Boolean));
+    assert.equal(groups.filter((g, n) => g !== groups[n - 1]).length, new Set(groups).size);
   });
 
   test('changes, adds and removes fields, and leaves the rest alone', () => {
@@ -211,6 +219,15 @@ describe('with other files', () => {
     });
   });
 
+  test('offers skills once, without those in subfolders', async () => {
+    const skill = '---\nname: x\ndescription: y\n---\n';
+    await withFiles({ 'p/.claude/skills/b/SKILL.md': skill, 'home/.claude/skills/b/SKILL.md': skill, 'home/.claude/skills/a/SKILL.md': skill, 'p/sub/.claude/skills/c/SKILL.md': skill }, ['p'], (snapshot) => {
+      assert.ok(skillNames(snapshot).length);
+      assert.equal(new Set(skillNames(snapshot)).size, skillNames(snapshot).length);
+      assert.ok(!skillNames(snapshot).includes('c'));
+    });
+  });
+
   test('a new file gets notes from the files that exist', async () => {
     await withFiles({ 'p/.claude/settings.local.json': '{"model":"haiku"}' }, ['p'], (snapshot, dir) => {
       const notes = settingNotes(snapshot, { file: path.join(dir, 'p/.claude/settings.json'), kind: 'settings', scope: 'project' });
@@ -242,7 +259,7 @@ describe('with other files', () => {
       const names = [...forms.keys()].map((f) => path.relative(temp.dir, f).split(path.sep).join('/'));
       assert.ok(names.includes('work/shop/.claude/settings.local.json') && names.includes('home/.claude/agents/reviewer.md') && names.includes('work/broken/.claude/agents/no-description.md'));
       for (const bad of ['managed/', 'README', 'broken-yaml', '.claude.json', 'work/broken/.claude/settings.json']) assert.ok(!names.some((n) => n.includes(bad)), bad);
-      for (const target of forms.values()) assert.ok(!JSON.stringify(buildForm(target, fs.readFileSync(target.file, 'utf8'), [], settingNotes(snapshot, target))).includes('CANARY'), target.file);
+      for (const target of forms.values()) assert.ok(!JSON.stringify(buildForm(target, fs.readFileSync(target.file, 'utf8'), {}, settingNotes(snapshot, target))).includes('CANARY'), target.file);
       const rows = new Set(flat(buildOverview(snapshot, [])).filter((n) => n.form).map((n) => n.open?.file));
       assert.deepEqual([...rows].sort(), [...forms.keys()].sort());
       assert.ok(flat(buildEffective(snapshot)).every((n) => !n.edit || !n.open?.file.includes('managed')));
