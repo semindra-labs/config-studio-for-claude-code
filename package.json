@@ -3,10 +3,15 @@
   "displayName": "Claude Code Config Studio",
   "description": "See all your Claude Code configuration in one place: what is active, where it comes from, and what is wrong with it.",
   "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#2b1a14",
+    "theme": "dark"
+  },
   "version": "0.6.1",
   "private": true,
   "publisher": "semindra-labs",
   "license": "MIT",
+  "pricing": "Free",
   "repository": {
     "type": "git",
     "url": "https://github.com/semindra-labs/config-studio-for-claude-code.git"
@@ -19,6 +24,7 @@
     "vscode": "^1.90.0"
   },
   "categories": [
+    "Linters",
     "Other"
   ],
   "keywords": [
@@ -27,7 +33,14 @@
     "settings",
     "permissions",
     "hooks",
-    "mcp"
+    "mcp",
+    "mcp servers",
+    "agents",
+    "subagents",
+    "skills",
+    "CLAUDE.md",
+    "configuration",
+    "settings.json"
   ],
   "main": "./dist/extension.js",
   "extensionKind": [

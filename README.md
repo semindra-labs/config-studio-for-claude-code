@@ -132,7 +132,7 @@ There are no default keyboard shortcuts. You can add your own in Keyboard Shortc
 
 ## Build it yourself
 
-You need Node.js 20 or later.
+You need Node.js 22 or later.
 
 ```
 npm install
