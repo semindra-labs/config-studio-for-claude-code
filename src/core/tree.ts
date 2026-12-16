@@ -17,9 +17,9 @@ export interface TreeNode {
   children?: TreeNode[];
   /** Open from the start. */
   expanded?: true;
-  /** What can be removed at `open`. Not set for files that Claude Code Config Studio doesn't change. */
+  /** What can be removed at `open`. Not set for files that Config Studio for Claude Code doesn't change. */
   edit?: 'rule' | 'setting' | 'hook' | 'server';
-  /** Set on a heading when Claude Code Config Studio can add something below it. */
+  /** Set on a heading when Config Studio for Claude Code can add something below it. */
   add?: 'permissions' | 'hooks' | 'mcp' | 'agents' | 'skills';
   /** Set when the file at `open` can be edited in a form. */
   form?: true;
@@ -44,7 +44,7 @@ export function projectNames(dirs: string[]): string[] {
   return short.map((name, n) => (short.filter((s) => s === name).length > 1 ? dirs[n]! : name));
 }
 
-/** Settings files that Claude Code Config Studio changes. */
+/** Settings files that Config Studio for Claude Code changes. */
 export function isEditableSettings(file: string, scope: Scope): boolean {
   return scope !== 'managed' && /^settings(\.local)?\.json$/.test(path.basename(file));
 }

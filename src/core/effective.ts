@@ -84,7 +84,7 @@ function settingNode(id: string, setting: EffectiveSetting): TreeNode {
   const notes = [
     setting.note,
     ...used.map((s) => s.note),
-    recognised ? undefined : 'Unrecognised: not in the list of settings Claude Code Config Studio knows. Claude Code adds settings often, so this may be fine.',
+    recognised ? undefined : 'Unrecognised: not in the list of settings Config Studio for Claude Code knows. Claude Code adds settings often, so this may be fine.',
   ];
   const result: TreeNode = {
     id,

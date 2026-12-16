@@ -5,7 +5,7 @@ import { NodeFs } from '../fs';
 import { newScript } from './create';
 import { EditError } from './jsonEdit';
 
-/** What Claude Code Config Studio changes. `script`: only made when it doesn't exist yet, never changed. */
+/** What Config Studio for Claude Code changes. `script`: only made when it doesn't exist yet, never changed. */
 export type Editable = 'json' | 'markdown' | 'script';
 
 export function editable(file: string): Editable | undefined {
@@ -82,7 +82,7 @@ export class ConfigWriter {
   }
 
   private check(file: string): void {
-    if (!editable(file)) throw new EditError('Claude Code Config Studio doesn\'t change this kind of file.');
+    if (!editable(file)) throw new EditError('Config Studio for Claude Code doesn\'t change this kind of file.');
   }
 
   private async unchanged({ file, before }: FileChange): Promise<void> {

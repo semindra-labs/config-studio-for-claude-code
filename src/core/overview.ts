@@ -222,7 +222,7 @@ function itemNode(id: string, found: Found<ConfigItem>, context: Context, showSc
     item.names && item.names.length > 1 ? `Runs as ${item.names.map((n) => `/${n}`).join(' or ')}` : undefined,
     item.onDemand ? `Loads once Claude works on files in ${item.onDemand}/.` : undefined,
     ignored && !item.issue ? `Not loaded: ${item.reason ?? ''}` : undefined,
-    unrecognised && item.kind === 'setting' ? 'Unrecognised: not in the list of settings Claude Code Config Studio knows. Claude Code adds settings often, so this may be fine.' : undefined,
+    unrecognised && item.kind === 'setting' ? 'Unrecognised: not in the list of settings Config Studio for Claude Code knows. Claude Code adds settings often, so this may be fine.' : undefined,
     ...problems.map(problemLine),
   ];
   return {

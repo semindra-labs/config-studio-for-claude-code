@@ -210,7 +210,7 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
       if (answer !== 'Apply') return false;
       for (const { file } of changes) await this.read(file); // stops when one has unsaved changes by now
       await this.writer.apply(changes);
-      vscode.window.setStatusBarMessage(changes.some((c) => c.before !== undefined) ? 'Claude Code Config Studio: saved. A backup was kept.' : 'Claude Code Config Studio: created.', 5000);
+      vscode.window.setStatusBarMessage(changes.some((c) => c.before !== undefined) ? 'Config Studio for Claude Code: saved. A backup was kept.' : 'Config Studio for Claude Code: created.', 5000);
       return true;
     } finally {
       const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.label.startsWith(name));
@@ -240,7 +240,7 @@ function toTarget(argument: unknown): Target | undefined {
   return file && at && kind ? { file, at, kind } : undefined;
 }
 
-/** Quick fixes for Claude Code Config Studio's own problems. They open the same preview as everything else. */
+/** Quick fixes for Config Studio for Claude Code's own problems. They open the same preview as everything else. */
 export class QuickFixes implements vscode.CodeActionProvider, vscode.Disposable {
   private readonly registration = vscode.languages.registerCodeActionsProvider(
     ['settings.json', 'settings.local.json', '.mcp.json', '{agents,commands,rules}/**/*.md', 'skills/*/SKILL.md'].map((name) => ({ scheme: 'file', pattern: `**/${name}` })),
@@ -251,7 +251,7 @@ export class QuickFixes implements vscode.CodeActionProvider, vscode.Disposable 
   constructor(private readonly store: ConfigStore) {}
 
   async provideCodeActions(document: vscode.TextDocument, _range: vscode.Range, context: vscode.CodeActionContext): Promise<vscode.CodeAction[]> {
-    const own = context.diagnostics.filter((d) => d.source === 'Claude Code Config Studio');
+    const own = context.diagnostics.filter((d) => d.source === 'Config Studio for Claude Code');
     if (!own.length || document.isDirty || !vscode.workspace.isTrusted) return [];
     const state = await this.store.get().catch(() => undefined);
     const key = pathKey(document.uri.fsPath, state?.platform ?? 'linux');

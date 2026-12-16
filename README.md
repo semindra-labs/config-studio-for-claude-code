@@ -1,19 +1,19 @@
-# Claude Code Config Studio
+# Config Studio for Claude Code
 
 See all your Claude Code configuration in one place: what is set, which file wins, and what is wrong with it.
 
-Claude Code reads settings, permission rules, hooks, MCP servers, agents, skills and instructions from many files in several places. Claude Code Config Studio finds them, shows how they combine, and points out mistakes.
+Claude Code reads settings, permission rules, hooks, MCP servers, agents, skills and instructions from many files in several places. Config Studio for Claude Code finds them, shows how they combine, and points out mistakes.
 
 ![The Overview starts with the problems to fix, then lists settings files, rules, hooks and agents. The open settings file says that its model is overridden by the Local file.](docs/media/overview.png)
 
-> **Careful and private.** Claude Code Config Studio changes a file only after you see the difference and choose **Apply**, and it keeps a backup. It never runs anything it finds, and makes no network requests. [Details below](#privacy-and-safety).
+> **Careful and private.** Config Studio for Claude Code changes a file only after you see the difference and choose **Apply**, and it keeps a backup. It never runs anything it finds, and makes no network requests. [Details below](#privacy-and-safety).
 
 This is an independent project. It isn't made or endorsed by Anthropic.
 
 ## Getting started
 
 1. Open a project folder in VS Code.
-2. Click the **Claude Code Config Studio** icon in the activity bar.
+2. Click the **Config Studio for Claude Code** icon in the activity bar.
 3. Click any row to open its file at the right line.
 
 ## What you get
@@ -87,7 +87,7 @@ It doesn't change managed settings or `~/.claude.json`. MCP servers that only yo
 
 ## Commands
 
-Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS) and type **Claude Code Config Studio**.
+Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS) and type **Config Studio for Claude Code**.
 
 | Command | What it does |
 | :- | :- |
@@ -138,7 +138,7 @@ You need Node.js 22 or later.
 npm install
 npm test
 npm run package
-code --install-extension releases/config-studio-for-claude-code-0.6.1.vsix
+code --install-extension releases/config-studio-for-claude-code-0.6.2.vsix
 ```
 
 The package goes to `releases/`, with the version in its name.

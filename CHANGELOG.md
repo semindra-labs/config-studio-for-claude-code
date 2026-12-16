@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2
+
+- The extension is now called **Config Studio for Claude Code**. Its ID, settings and backups stay the same.
+
 ## 0.6.1
 
 - The extension has an icon: a prompt with settings sliders.

@@ -5,14 +5,14 @@ import type { ConfigStore } from './store';
 
 export function createStatusItem(store: ConfigStore): vscode.Disposable {
   const item = vscode.window.createStatusBarItem('configStudio.status', vscode.StatusBarAlignment.Left);
-  item.name = 'Claude Code Config Studio';
+  item.name = 'Config Studio for Claude Code';
   item.command = 'workbench.view.extension.configStudio';
   const update = async () => {
     const state = await store.get().catch(() => undefined);
     if (!state) return item.hide();
     const files = new Set([state.snapshot.shared, ...state.snapshot.projects].flatMap((l) => l.files.map((f) => f.path))).size;
     const count = needsAttention(state.problems).length;
-    item.text = `$(settings-gear) Claude Code Config Studio: ${count ? plural(count, 'problem') : 'no problems'}`;
+    item.text = `$(settings-gear) Config Studio for Claude Code: ${count ? plural(count, 'problem') : 'no problems'}`;
     item.tooltip = `${plural(files, 'Claude Code configuration file')} found. ${problemCounts(state.problems)}`;
     item.show();
   };

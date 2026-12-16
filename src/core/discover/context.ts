@@ -28,7 +28,7 @@ export function emptyLayer(): ConfigLayer {
 }
 
 const UNREADABLE = {
-  network: 'This is a link to a network path. Claude Code Config Studio does not follow it.',
+  network: 'This is a link to a network path. Config Studio for Claude Code does not follow it.',
   tooLarge: 'This file is too large to read.',
   denied: 'This file could not be read.',
 } as const;

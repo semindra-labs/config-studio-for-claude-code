@@ -40,11 +40,11 @@ export async function validateAll(store: ConfigStore): Promise<void> {
   if (!state) return;
   const note = state.pathsLookedUp ? '' : ' Hook scripts are not checked until you trust this folder in VS Code.';
   if (!state.problems.length) {
-    void vscode.window.showInformationMessage(`Claude Code Config Studio found no problems.${note}`);
+    void vscode.window.showInformationMessage(`Config Studio for Claude Code found no problems.${note}`);
     return;
   }
   await vscode.commands.executeCommand('workbench.actions.view.problems');
-  void vscode.window.showInformationMessage(`Claude Code Config Studio found ${problemCounts(state.problems)}${note}`);
+  void vscode.window.showInformationMessage(`Config Studio for Claude Code found ${problemCounts(state.problems)}${note}`);
 }
 
 export async function openSettingsFile(store: ConfigStore): Promise<void> {

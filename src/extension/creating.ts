@@ -162,10 +162,10 @@ export class Creating implements vscode.Disposable {
   private async createScript(target: FixTarget): Promise<void> {
     const { script } = await this.findProblem(target, 'hook-script');
     const text = script && newScript(script.file);
-    if (!script || !text) throw new EditError('Claude Code Config Studio can\'t make this kind of script.');
+    if (!script || !text) throw new EditError('Config Studio for Claude Code can\'t make this kind of script.');
     const roots = this.getRoots();
     if (![script.project, roots.configDir].some((dir) => dir && containsPath(dir, script.file, roots.platform))) {
-      throw new EditError('This script is outside the project and your Claude Code folder, so Claude Code Config Studio doesn\'t create it.');
+      throw new EditError('This script is outside the project and your Claude Code folder, so Config Studio for Claude Code doesn\'t create it.');
     }
     await this.create('New hook script', { file: script.file, text }, `Create ${path.basename(script.file)}? It does nothing until you add your own steps. Claude Code then runs it by itself.`);
   }

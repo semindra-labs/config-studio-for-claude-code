@@ -24,7 +24,7 @@ export function publishProblems(store: ConfigStore): vscode.Disposable {
 
 function toDiagnostic(p: Problem): vscode.Diagnostic {
   const result = new vscode.Diagnostic(toRange(p.range), p.message, SEVERITY[p.severity]);
-  result.source = 'Claude Code Config Studio';
+  result.source = 'Config Studio for Claude Code';
   result.code = p.code;
   if (p.related) {
     result.relatedInformation = [new vscode.DiagnosticRelatedInformation(new vscode.Location(vscode.Uri.file(p.related.file), toRange(p.related.range)), p.related.message)];
