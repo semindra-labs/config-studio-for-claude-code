@@ -1,6 +1,6 @@
 # Claude Code configuration reference
 
-What Config Studio needs to know about where Claude Code keeps its configuration, and how it combines it.
+What Claude Code Config Studio needs to know about where Claude Code keeps its configuration, and how it combines it.
 
 - **Checked:** 2026-12-15, against the official docs at `code.claude.com/docs`. The newest version in the changelog was 2.1.347.
 - **Method:** documentation, plus the settings merge in the Claude Agent SDK 0.3.347 (marked "SDK check"). Nothing here was tested against a running Claude Code.
@@ -44,7 +44,7 @@ Source: [Settings precedence](https://code.claude.com/docs/en/settings.md#settin
 
 Highest first: **managed, command line (`--settings`), local, project, user.**
 
-Config Studio can't see command-line flags or the environment a session was started with. Some environment variables beat every file (`ANTHROPIC_MODEL` beats `model`), so "effective" always means "effective from the files we can read".
+Claude Code Config Studio can't see command-line flags or the environment a session was started with. Some environment variables beat every file (`ANTHROPIC_MODEL` beats `model`), so "effective" always means "effective from the files we can read".
 
 | Value | How it combines |
 | :- | :- |
@@ -297,7 +297,7 @@ Source: [Subagents](https://code.claude.com/docs/en/sub-agents.md#choose-the-sub
 
 **Known fields:** `name` `description` `tools` `disallowedTools` `model` `permissionMode` `maxTurns` `autoCompactWindow` `skills` `mcpServers` `hooks` `memory` `background` `effort` `isolation` `color` `initialPrompt` `omitClaudeMd` `experimental`
 
-**`tools` and `disallowedTools`:** a comma-separated line or a YAML list. `mcp__<server>__*` names every tool of a server. No subagent gets `AskUserQuestion`, `EnterPlanMode`, `ScheduleWakeup`, `Workflow` and a few others, even when listed ([source](https://code.claude.com/docs/en/sub-agents.md#available-tools)), so Config Studio doesn't suggest them.
+**`tools` and `disallowedTools`:** a comma-separated line or a YAML list. `mcp__<server>__*` names every tool of a server. No subagent gets `AskUserQuestion`, `EnterPlanMode`, `ScheduleWakeup`, `Workflow` and a few others, even when listed ([source](https://code.claude.com/docs/en/sub-agents.md#available-tools)), so Claude Code Config Studio doesn't suggest them.
 
 ## 9. Skills
 

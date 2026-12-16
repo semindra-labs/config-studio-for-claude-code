@@ -18,7 +18,7 @@ import { ConfigStore } from './store';
 import { ConfigTreeProvider } from './treeProvider';
 
 export function activate(context: vscode.ExtensionContext): void {
-  const output = vscode.window.createOutputChannel('Config Studio');
+  const output = vscode.window.createOutputChannel('Claude Code Config Studio');
   const store = new ConfigStore(() => currentRoots(context));
   context.subscriptions.push(output, store, new ProblemDecorations(), publishProblems(store), createStatusItem(store), new LensProvider(store));
   const editing = new Editing(store, () => currentRoots(context), context.globalStorageUri);

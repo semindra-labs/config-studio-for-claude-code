@@ -63,7 +63,7 @@ export interface ConfigItem {
   span?: Range;
   /** Set when it loads only once Claude works in this subfolder. Relative to the start folder. */
   onDemand?: string;
-  /** Settings and hooks: whether Config Studio knows the key or the event. */
+  /** Settings and hooks: whether Claude Code Config Studio knows the key or the event. */
   recognised?: boolean;
   /** Permission rules only. */
   behavior?: 'allow' | 'ask' | 'deny';

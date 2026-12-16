@@ -175,7 +175,7 @@ function page(webview: vscode.Webview, media: vscode.Uri): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src ${webview.cspSource};">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="${uri('form.css')}">
-<title>Config Studio</title>
+<title>Claude Code Config Studio</title>
 </head>
 <body>
 <main id="form"></main>

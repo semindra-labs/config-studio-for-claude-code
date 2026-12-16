@@ -1,26 +1,34 @@
-# Config Studio for Claude Code
+# Claude Code Config Studio
 
 See all your Claude Code configuration in one place: what is set, which file wins, and what is wrong with it.
 
-Claude Code reads settings, permission rules, hooks, MCP servers, agents, skills and instructions from many files in several places. Config Studio finds them, shows how they combine, and points out mistakes.
+Claude Code reads settings, permission rules, hooks, MCP servers, agents, skills and instructions from many files in several places. Claude Code Config Studio finds them, shows how they combine, and points out mistakes.
 
-> **Careful and private.** Config Studio changes a file only after you see the difference and choose **Apply**, and it keeps a backup. It never runs anything it finds, and makes no network requests. [Details below](#privacy-and-safety).
+![The Overview lists settings files, rules, hooks and agents. The open settings file says that its model is overridden by the Project local file.](docs/media/overview.png)
+
+> **Careful and private.** Claude Code Config Studio changes a file only after you see the difference and choose **Apply**, and it keeps a backup. It never runs anything it finds, and makes no network requests. [Details below](#privacy-and-safety).
 
 This is an independent project. It isn't made or endorsed by Anthropic.
 
 ## Getting started
 
 1. Open a project folder in VS Code.
-2. Click the **Config Studio** icon in the activity bar.
+2. Click the **Claude Code Config Studio** icon in the activity bar.
 3. Click any row to open its file at the right line.
 
 ## What you get
 
-**Overview.** Everything Config Studio found, grouped by type and labelled with its scope: Managed, Local, Project or User. Rows with a problem have a red or yellow mark.
+**Overview.** Everything Claude Code Config Studio found, grouped by type and labelled with its scope: Managed, Local, Project or User. Rows with a problem have a red or yellow mark.
 
 **Effective Config.** The final value of each setting, the file it comes from and what it overrides. Permission rules from all files are shown together, in the order Claude Code checks them.
 
-**Problems panel.** Config Studio reports:
+To see every file that can set a value, run **Show Effective Value for Key...** or click a line above a value:
+
+![Each level that can set the model, strongest first. The Project local value is in effect, and two others are overridden.](docs/media/effective-value.png)
+
+**Problems panel.** Mistakes show up next to your other problems:
+
+![The Problems panel with a missing hook script, an allow rule that never applies, and two agents with the same name.](docs/media/problems.png)
 
 | Code | What it means |
 | :- | :- |
@@ -38,7 +46,7 @@ This is an independent project. It isn't made or endorsed by Anthropic.
 | `hook-shape`, `unrecognised-event` | A hook is written in the wrong form, or its event isn't known |
 | `file-unreadable` | The file couldn't be read |
 
-Settings that Config Studio doesn't know are marked "unrecognised", not reported as errors. Claude Code adds new ones often.
+Settings that the extension doesn't know are marked "unrecognised", not reported as errors. Claude Code adds new ones often.
 
 **Lines above values.** In a settings file, a line above a value says when another file overrides it, or when it is ignored. Click the line to see every level that can set the value.
 
@@ -56,17 +64,23 @@ Settings that Config Studio doesn't know are marked "unrecognised", not reported
   - add a missing `type` to an MCP server
 - **Tool names:** in the `tools` fields of agents, skills and commands, tool names are suggested after a space or comma. Press `Ctrl+Space` to see them at any time.
 
-A form shows the fields of an agent, or the most used settings, and what other files do with them. **Review Changes...** opens the preview. Anything the form doesn't show, such as hooks, `env` and an agent's instructions, is listed by name and stays as it is. A value that looks like a secret isn't shown and can only be changed in the file.
+A form shows the fields of an agent, or the most used settings, and what other files do with them. **Review Changes...** opens the preview.
+
+![The form of an agent, with boxes for the tools it may use. Two changes are not saved yet.](docs/media/form.png)
+
+Anything the form doesn't show, such as hooks, `env` and an agent's instructions, is listed by name and stays as it is. A value that looks like a secret isn't shown and can only be changed in the file.
 
 Every change works the same way: you see a preview and choose **Apply**. Before an existing file is changed, a backup is saved. If the file changed in the meantime, nothing is written. **Restore Backup...** brings back an earlier version. The last 20 backups of each file are kept.
 
-Config Studio changes `settings.json`, `settings.local.json`, `.mcp.json`, and the Markdown files of agents, skills, commands and rules. It can create a missing hook script, but never changes one that exists.
+![The preview of two changed lines, with the buttons Apply and Cancel.](docs/media/preview.png)
+
+The extension changes `settings.json`, `settings.local.json`, `.mcp.json`, and the Markdown files of agents, skills, commands and rules. It can create a missing hook script, but never changes one that exists.
 
 It doesn't change managed settings or `~/.claude.json`. MCP servers that only you use are stored in that file, so add them with `claude mcp add`.
 
 ## Commands
 
-Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS) and type **Config Studio**.
+Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS) and type **Claude Code Config Studio**.
 
 | Command | What it does |
 | :- | :- |
@@ -99,7 +113,7 @@ There are no default keyboard shortcuts. You can add your own in Keyboard Shortc
 - **Nothing is changed without you.** Each change needs your **Apply**. Backups are full copies, so they can hold secrets. They stay on this machine, in the extension's own storage folder.
 - **Nothing is run.** Hooks, MCP servers and other commands are only read and written as text. Claude Code runs a hook you add by itself, so check the command before you choose **Apply**.
 - **Secrets are masked.** `env` values, headers and anything that looks like a token show as `••••••` in lists, problems, previews and messages, and are never logged. Masking is a best effort: a secret in an unusual place can be missed, so look before you share a screenshot. The files themselves open as they are.
-- **Restricted Mode.** Until you trust a folder in VS Code, Config Studio shows and checks its files, but doesn't change them or look up the hook scripts they name.
+- **Restricted Mode.** Until you trust a folder in VS Code, the extension shows and checks its files, but doesn't change them or look up the hook scripts they name.
 
 ## What it can't see
 
@@ -107,7 +121,7 @@ There are no default keyboard shortcuts. You can add your own in Keyboard Shortc
 - Managed settings from the Windows registry, a macOS policy or a server. Managed settings *files* are included.
 - Command line options and environment variables of a running session. These can beat every file.
 
-"Effective" therefore means: according to the files on this machine. The rules come from the Claude Code documentation as of December 2026, and Claude Code changes often. Where the documentation is unclear, Config Studio says so or stays quiet.
+"Effective" therefore means: according to the files on this machine. The rules come from the Claude Code documentation as of December 2026, and Claude Code changes often. Where the documentation is unclear, the extension says so or stays quiet.
 
 ## Build it yourself
 
@@ -117,8 +131,10 @@ You need Node.js 20 or later.
 npm install
 npm test
 npm run package
-code --install-extension config-studio-for-claude-code.vsix
+code --install-extension releases/config-studio-for-claude-code-0.4.1.vsix
 ```
+
+The package goes to `releases/`, with the version in its name.
 
 To try it on made-up configuration, open this folder in VS Code, press `F5` and choose **Config Studio: fixtures**.
 

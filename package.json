@@ -1,8 +1,8 @@
 {
   "name": "config-studio-for-claude-code",
-  "displayName": "Config Studio for Claude Code",
+  "displayName": "Claude Code Config Studio",
   "description": "See all your Claude Code configuration in one place: what is active, where it comes from, and what is wrong with it.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "publisher": "semindra-labs",
   "license": "MIT",
@@ -49,7 +49,7 @@
       "activitybar": [
         {
           "id": "configStudio",
-          "title": "Config Studio",
+          "title": "Claude Code Config Studio",
           "icon": "media/view.svg"
         }
       ]
@@ -180,101 +180,101 @@
       {
         "command": "configStudio.refresh",
         "title": "Refresh",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "icon": "$(refresh)"
       },
       {
         "command": "configStudio.showEffectiveValue",
         "title": "Show Effective Value for Key...",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "icon": "$(search)"
       },
       {
         "command": "configStudio.validateAll",
         "title": "Validate All Configuration",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "icon": "$(checklist)"
       },
       {
         "command": "configStudio.openSettingsFile",
         "title": "Open Settings File for Scope...",
-        "category": "Config Studio"
+        "category": "Claude Code Config Studio"
       },
       {
         "command": "configStudio.showSummary",
         "title": "Show Configuration Summary",
-        "category": "Config Studio"
+        "category": "Claude Code Config Studio"
       },
       {
         "command": "configStudio.addRule",
         "title": "Add Permission Rule...",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(add)"
       },
       {
         "command": "configStudio.restoreBackup",
         "title": "Restore Backup...",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "configStudio.removeItem",
         "title": "Remove...",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(trash)"
       },
       {
         "command": "configStudio.addHook",
         "title": "Add Hook...",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(add)"
       },
       {
         "command": "configStudio.addMcpServer",
         "title": "Add MCP Server...",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(add)"
       },
       {
         "command": "configStudio.newAgent",
         "title": "New Agent...",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(add)"
       },
       {
         "command": "configStudio.newSkill",
         "title": "New Skill...",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(add)"
       },
       {
         "command": "configStudio.editInForm",
         "title": "Edit in Form",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(edit)"
       },
       {
         "command": "configStudio.editSettings",
         "title": "Edit Settings in Form...",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "configStudio.editAgent",
         "title": "Edit Agent in Form...",
-        "category": "Config Studio",
+        "category": "Claude Code Config Studio",
         "enablement": "isWorkspaceTrusted"
       }
     ],
     "configuration": {
-      "title": "Config Studio for Claude Code",
+      "title": "Claude Code Config Studio",
       "properties": {
         "configStudio.configDir": {
           "type": "string",
@@ -304,7 +304,7 @@
     "dev:fixtures": "npm run build && npm run fixtures",
     "pretest": "node scripts/clean.js out-test && tsc -p tsconfig.test.json",
     "test": "node --test \"out-test/test/**/*.test.js\"",
-    "package": "npm run build && vsce package --no-dependencies --out config-studio-for-claude-code.vsix"
+    "package": "npm run build && node -e \"require('fs').mkdirSync('releases',{recursive:true})\" && vsce package --no-dependencies --out releases/"
   },
   "dependencies": {
     "jsonc-parser": "^3.3.1",

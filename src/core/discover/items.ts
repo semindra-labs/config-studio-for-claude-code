@@ -116,7 +116,7 @@ const HANDLER_FIELDS = new Map([
 function missingField(handler: ValueNode): string | undefined {
   const type = getString(handler, 'type');
   if (type === undefined) return 'This hook has no "type", such as "command", so Claude Code skips it.';
-  // A type added after this version of Config Studio isn't a mistake.
+  // A type added after this version of Claude Code Config Studio isn't a mistake.
   const missing = HANDLER_FIELDS.get(type)?.find((field) => !getString(handler, field));
   return missing && `This hook has no "${missing}", so Claude Code skips it.`;
 }

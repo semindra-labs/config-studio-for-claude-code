@@ -59,7 +59,7 @@ function itemProblems(item: ConfigItem): Problem[] {
   if (item.issue && item.reason) return [at(item.issue.code, item.issue.severity, item.reason)];
   if (item.status === 'ignored') return []; // the file itself is the problem
   if (item.kind === 'hook' && item.recognised === false) {
-    return [at('unrecognised-event', 'info', 'Unrecognised hook event. Check the spelling. Event names are case-sensitive. It may also be newer than this version of Config Studio.')];
+    return [at('unrecognised-event', 'info', 'Unrecognised hook event. Check the spelling. Event names are case-sensitive. It may also be newer than this version of Claude Code Config Studio.')];
   }
   if (item.kind === 'permission' && item.behavior && item.raw) {
     const text = item.raw.reveal() as string;

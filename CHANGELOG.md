@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- The extension is now called **Claude Code Config Studio**. Its ID, settings and backups stay the same.
+- Screenshots in the README.
+
 ## 0.4.0
 
 - Edit agents and settings files in a form. Open it with the pencil in Overview, **Edit in Form** above the file, or the Command Palette.

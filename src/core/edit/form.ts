@@ -41,7 +41,7 @@ export type FormChanges = Record<string, { from: string; to: string }>;
 
 export type FormResult = { text: string; changed: boolean; warning?: string } | { problems: Record<string, string> };
 
-/** The files to offer a form for: those Claude Code reads and Config Studio can change. */
+/** The files to offer a form for: those Claude Code reads and Claude Code Config Studio can change. */
 export function formFiles(snapshot: ConfigSnapshot): Map<string, FormTarget> {
   const result = new Map<string, FormTarget>();
   for (const { files, items } of [snapshot.shared, ...snapshot.projects]) {
@@ -208,7 +208,7 @@ function fieldView({ kind }: FormTarget, field: Field, root: ValueNode | undefin
       if (options?.some((o) => o.value === value)) return { ...view, value: String(value) };
       const text = String(value);
       if (!text || view.options?.some((o) => o.value === text)) return locked;
-      return { ...view, value: text, options: [...(view.options ?? []), { value: text, label: text, about: 'Config Studio doesn\'t know this value.' }] };
+      return { ...view, value: text, options: [...(view.options ?? []), { value: text, label: text, about: 'Claude Code Config Studio doesn\'t know this value.' }] };
     }
     default: {
       const list = typeof value === 'string' && kind === 'agent' ? splitList(value) : value;
