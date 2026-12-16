@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- The extension has an icon: a prompt with settings sliders.
+
 ## 0.6.0
 
 - In the form of an agent, tools are in groups: read and search, change files, run commands, web and more. MCP servers are listed by name. "New Agent..." uses the same groups.
