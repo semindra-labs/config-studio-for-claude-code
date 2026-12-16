@@ -1,6 +1,7 @@
 import type { ParsedDoc } from '../parse/json';
 import { effectiveEntries, getNode, getString, toValue, type Entry, type ValueNode } from '../parse/node';
 import { describeValue, maskText, maskUrl, maskValue, Sensitive } from '../redact';
+import { HOOK_EVENTS } from '../registry/hookEvents';
 import { isRecognised } from '../registry/settings';
 import type { ConfigItem, ConfigLayer, Scope } from '../types';
 import { jsonState, oneLine, type Loaded, type LoadState } from './context';
@@ -94,7 +95,7 @@ export function addHooks(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>, h
           origin: { scope: file.scope, file: file.path, range: doc.lines.range(handler.start, handler.end) },
           ...state,
           ...(missing ? { status: 'ignored' as const, reason: missing, issue: { code: 'missing-field', severity: 'error' as const } } : {}),
-          recognised: EVENTS.has(event.key),
+          recognised: HOOK_EVENTS.has(event.key),
           ...(command ? { at: doc.lines.range(command.start, command.end) } : {}),
           raw: new Sensitive(toValue(handler)),
         });
@@ -102,13 +103,6 @@ export function addHooks(layer: ConfigLayer, { file, doc }: Loaded<ParsedDoc>, h
     }
   }
 }
-
-const EVENTS = new Set(
-  `SessionStart Setup InstructionsLoaded UserPromptSubmit UserPromptExpansion PreSkillShellCommand MessageDisplay PreToolUse PermissionRequest
-  PostToolUse PostToolUseFailure PostToolBatch PermissionDenied Notification SubagentStart SubagentStop TaskCreated TaskCompleted Stop StopFailure
-  Interrupt TeammateIdle ConfigChange CwdChanged DirectoryAdded FileChanged WorktreeCreate WorktreeRemove PreCompact PostCompact PreModelSwitch
-  PostModelSwitch SessionEnd Elicitation ElicitationResult`.split(/\s+/),
-);
 
 const HANDLER_FIELDS = new Map([
   ['command', ['command']],

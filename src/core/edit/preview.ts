@@ -1,3 +1,4 @@
+import { parseFrontmatter } from '../parse/frontmatter';
 import { parseJson } from '../parse/json';
 import type { ValueNode } from '../parse/node';
 import { maskText, maskValue } from '../redact';
@@ -9,8 +10,8 @@ export interface Preview {
   hidden: string;
 }
 
-export function maskFile(text: string): Preview {
-  const { root, valid } = parseJson(text);
+export function maskFile(text: string, isJson = true): Preview {
+  const { root, valid } = isJson ? parseJson(text) : parseFrontmatter(text);
   const cuts: { start: number; end: number; safe: string }[] = [];
   const visit = (node: ValueNode, safe: unknown): void => {
     if (node.kind === 'array') node.items.forEach((item, n) => visit(item, (safe as unknown[])[n]));
@@ -20,6 +21,12 @@ export function maskFile(text: string): Preview {
   if (root) visit(root, maskValue(root, []));
   let result = text;
   for (const { start, end, safe } of [...cuts].reverse()) result = result.slice(0, start) + safe + result.slice(end);
+  const hidden = cuts.map((c) => text.slice(c.start, c.end));
+  if (!isJson) {
+    const lines = result.split('\n');
+    const safe = lines.map(maskText);
+    return { text: safe.join('\n'), hidden: JSON.stringify([...hidden, ...lines.filter((l, n) => l !== safe[n])]) };
+  }
   // In a broken file some text belongs to no value, so anything that looks like a secret goes too.
-  return { text: valid ? result : maskText(result), hidden: JSON.stringify(cuts.map((c) => text.slice(c.start, c.end))) };
+  return { text: valid ? result : maskText(result), hidden: JSON.stringify(hidden) };
 }

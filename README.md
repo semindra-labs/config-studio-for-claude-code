@@ -4,7 +4,7 @@ See all your Claude Code configuration in one place: what is set, which file win
 
 Claude Code reads settings, permission rules, hooks, MCP servers, agents, skills and instructions from many files in several places. Config Studio finds them, shows how they combine, and points out mistakes.
 
-> **Careful and private.** Config Studio changes a settings file only after you see the difference and choose **Apply**, and it keeps a backup. It never runs anything it finds, and makes no network requests. [Details below](#privacy-and-safety).
+> **Careful and private.** Config Studio changes a file only after you see the difference and choose **Apply**, and it keeps a backup. It never runs anything it finds, and makes no network requests. [Details below](#privacy-and-safety).
 
 This is an independent project. It isn't made or endorsed by Anthropic.
 
@@ -44,13 +44,21 @@ Settings that Config Studio doesn't know are marked "unrecognised", not reported
 
 ## Making changes
 
-- **Add a rule:** run **Add Permission Rule...** or click **+** in Overview.
-- **Remove** a rule, setting or hook: right-click it in Overview.
-- **Quick fixes:** on a problem in a settings file, press `Ctrl+.` (`Cmd+.` on macOS) to remove a trailing comma, a rule, a setting or a hook, or to move a setting to your User settings.
+- **Add:** click **+** in Overview to add a permission rule, hook, MCP server, agent or skill. You are asked for each part, and mistakes are pointed out as you type.
+- **Remove** a rule, setting, hook or MCP server: right-click it in Overview.
+- **Quick fixes:** on a problem, press `Ctrl+.` (`Cmd+.` on macOS). Depending on the problem, you can:
+  - remove a trailing comma, a rule, a setting, a hook or a server
+  - move a setting to your User settings
+  - create a missing hook script, or choose another one
+  - add an agent's missing name or description, or put a value in quotes
+  - add a missing `type` to an MCP server
+- **Tool names:** in the `tools` fields of agents, skills and commands, tool names are suggested after a space or comma. Press `Ctrl+Space` to see them at any time.
 
-Every change works the same way: you see a preview, choose **Apply**, and a backup is saved first. If the file changed in the meantime, nothing is written. **Restore Backup...** brings back an earlier version. The last 20 backups of each file are kept.
+Every change works the same way: you see a preview and choose **Apply**. Before an existing file is changed, a backup is saved. If the file changed in the meantime, nothing is written. **Restore Backup...** brings back an earlier version. The last 20 backups of each file are kept.
 
-Config Studio changes only `settings.json` and `settings.local.json`. It doesn't change managed settings, `~/.claude.json`, agents or skills.
+Config Studio changes `settings.json`, `settings.local.json`, `.mcp.json`, and the Markdown files of agents, skills, commands and rules. It can create a missing hook script, but never changes one that exists.
+
+It doesn't change managed settings or `~/.claude.json`. MCP servers that only you use are stored in that file, so add them with `claude mcp add`.
 
 ## Commands
 
@@ -62,7 +70,11 @@ Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS) and type **
 | Validate All Configuration | Check everything again and open the Problems panel |
 | Open Settings File for Scope... | Open a managed, local, project or user settings file |
 | Add Permission Rule... | Add an allow, ask or deny rule to a settings file |
-| Restore Backup... | Bring back a settings file as it was before a change |
+| Add Hook... | Run a command when something happens in Claude Code |
+| Add MCP Server... | Add a server to the project's `.mcp.json` |
+| New Agent... | Create an agent for this project or for all your projects |
+| New Skill... | Create a skill for this project or for all your projects |
+| Restore Backup... | Bring back a file as it was before a change |
 | Show Configuration Summary | Print counts and files with errors to the Output panel |
 | Refresh | Read all files again. Most changes are picked up by themselves |
 
@@ -79,7 +91,7 @@ There are no default keyboard shortcuts. You can add your own in Keyboard Shortc
 
 - **Nothing leaves your machine.** There are no network requests and no telemetry.
 - **Nothing is changed without you.** Each change needs your **Apply**. Backups are full copies, so they can hold secrets. They stay on this machine, in the extension's own storage folder.
-- **Nothing is run.** Hooks, MCP servers and other commands are only read as text.
+- **Nothing is run.** Hooks, MCP servers and other commands are only read and written as text. Claude Code runs a hook you add by itself, so check the command before you choose **Apply**.
 - **Secrets are masked.** `env` values, headers and anything that looks like a token show as `••••••` in lists, problems, previews and messages, and are never logged. Masking is a best effort: a secret in an unusual place can be missed, so look before you share a screenshot. The files themselves open as they are.
 - **Restricted Mode.** Until you trust a folder in VS Code, Config Studio shows and checks its files, but doesn't change them or look up the hook scripts they name.
 

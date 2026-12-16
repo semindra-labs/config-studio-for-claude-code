@@ -16,7 +16,9 @@ export interface TreeNode {
   problem?: 'error' | 'warning';
   children?: TreeNode[];
   /** What can be removed at `open`. Not set for files that Config Studio doesn't change. */
-  edit?: 'rule' | 'setting' | 'hook';
+  edit?: 'rule' | 'setting' | 'hook' | 'server';
+  /** Set on a heading when Config Studio can add something below it. */
+  add?: 'permissions' | 'hooks' | 'mcp' | 'agents' | 'skills';
 }
 
 export const SCOPE_LABELS: Record<Scope, string> = { managed: 'Managed', local: 'Local', project: 'Project', user: 'User' };

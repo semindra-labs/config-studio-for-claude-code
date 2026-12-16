@@ -2,7 +2,7 @@
   "name": "config-studio-for-claude-code",
   "displayName": "Config Studio for Claude Code",
   "description": "See all your Claude Code configuration in one place: what is active, where it comes from, and what is wrong with it.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "publisher": "semindra-labs",
   "license": "MIT",
@@ -81,7 +81,7 @@
     "menus": {
       "view/title": [
         {
-          "command": "configStudio.addRule",
+          "submenu": "configStudio.add",
           "when": "view == configStudio.overview",
           "group": "navigation@0"
         },
@@ -106,12 +106,59 @@
           "command": "configStudio.removeItem",
           "when": "viewItem =~ /^configStudio\\.edit\\./",
           "group": "7_modification"
+        },
+        {
+          "command": "configStudio.addRule",
+          "when": "viewItem == configStudio.add.permissions",
+          "group": "inline"
+        },
+        {
+          "command": "configStudio.addHook",
+          "when": "viewItem == configStudio.add.hooks",
+          "group": "inline"
+        },
+        {
+          "command": "configStudio.addMcpServer",
+          "when": "viewItem == configStudio.add.mcp",
+          "group": "inline"
+        },
+        {
+          "command": "configStudio.newAgent",
+          "when": "viewItem == configStudio.add.agents",
+          "group": "inline"
+        },
+        {
+          "command": "configStudio.newSkill",
+          "when": "viewItem == configStudio.add.skills",
+          "group": "inline"
         }
       ],
       "commandPalette": [
         {
           "command": "configStudio.removeItem",
           "when": "false"
+        }
+      ],
+      "configStudio.add": [
+        {
+          "command": "configStudio.addRule",
+          "group": "1_settings@1"
+        },
+        {
+          "command": "configStudio.addHook",
+          "group": "1_settings@2"
+        },
+        {
+          "command": "configStudio.addMcpServer",
+          "group": "1_settings@3"
+        },
+        {
+          "command": "configStudio.newAgent",
+          "group": "2_files@4"
+        },
+        {
+          "command": "configStudio.newSkill",
+          "group": "2_files@5"
         }
       ]
     },
@@ -163,6 +210,34 @@
         "category": "Config Studio",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(trash)"
+      },
+      {
+        "command": "configStudio.addHook",
+        "title": "Add Hook...",
+        "category": "Config Studio",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(add)"
+      },
+      {
+        "command": "configStudio.addMcpServer",
+        "title": "Add MCP Server...",
+        "category": "Config Studio",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(add)"
+      },
+      {
+        "command": "configStudio.newAgent",
+        "title": "New Agent...",
+        "category": "Config Studio",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(add)"
+      },
+      {
+        "command": "configStudio.newSkill",
+        "title": "New Skill...",
+        "category": "Config Studio",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(add)"
       }
     ],
     "configuration": {
@@ -180,7 +255,14 @@
           "description": "Show lines in Claude Code files that say when another file overrides a value, or when a value is ignored."
         }
       }
-    }
+    },
+    "submenus": [
+      {
+        "id": "configStudio.add",
+        "label": "Add",
+        "icon": "$(add)"
+      }
+    ]
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Add hooks, MCP servers, agents and skills with **+** in Overview.
+- Quick fixes that create or replace a missing hook script, add missing fields to agents and MCP servers, and put values in quotes.
+- Remove MCP servers from `.mcp.json`.
+- Suggestions for tool names in agents, skills and commands.
+- On Windows, saving no longer fails when another program holds the file for a moment.
+
 ## 0.2.0
 
 - Add a permission rule, and remove rules, settings and hooks.

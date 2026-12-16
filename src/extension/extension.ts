@@ -5,7 +5,9 @@ import { buildEffective } from '../core/effective';
 import { buildOverview } from '../core/overview';
 import { resolveRoots, type Roots } from '../core/roots';
 import { summarise } from '../core/scan';
+import { registerCompletions } from './completions';
 import { openSettingsFile, showEffectiveValue, validateAll } from './commands';
+import { Creating } from './creating';
 import { ProblemDecorations } from './decorations';
 import { Editing, QuickFixes } from './editing';
 import { LensProvider } from './lensProvider';
@@ -18,7 +20,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel('Config Studio');
   const store = new ConfigStore(() => currentRoots(context));
   context.subscriptions.push(output, store, new ProblemDecorations(), publishProblems(store), createStatusItem(store), new LensProvider(store));
-  context.subscriptions.push(new Editing(store, () => currentRoots(context), context.globalStorageUri), new QuickFixes(store));
+  const editing = new Editing(store, () => currentRoots(context), context.globalStorageUri);
+  context.subscriptions.push(editing, new Creating(editing, store, () => currentRoots(context)), new QuickFixes(store), registerCompletions(store));
 
   const overview = new ConfigTreeProvider(store, ({ snapshot, problems, pathsLookedUp }) => buildOverview(snapshot, problems, pathsLookedUp));
   const effective = new ConfigTreeProvider(store, ({ snapshot }) => buildEffective(snapshot));

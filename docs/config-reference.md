@@ -226,7 +226,7 @@ Source: [Hooks reference](https://code.claude.com/docs/en/hooks.md)
 | `mcp_tool` | `server`, `tool` |
 | `prompt`, `agent` | `prompt` |
 
-**Matchers:** `*`, empty or missing matches everything. Letters, digits, `_`, `-`, spaces, `,` and `|` mean an exact name or list of names. Anything else is an unanchored JavaScript regular expression. `FileChanged` and `StopFailure` use a narrower exact set. A matcher that is an array is invalid and can stop the file's other hooks from loading ([source](https://code.claude.com/docs/en/debug-your-config.md#check-hooks)).
+**Matchers:** `*`, empty or missing matches everything. Letters, digits, `_`, `-`, spaces, `,` and `|` mean an exact name or list of names. Anything else is an unanchored JavaScript regular expression. `FileChanged` and `StopFailure` use a narrower exact set. On `mcp__<server>`, add `__.*` to match its tools. These events ignore matchers: `UserPromptSubmit`, `PostToolBatch`, `Stop`, `TeammateIdle`, `TaskCreated`, `TaskCompleted`, `WorktreeCreate`, `WorktreeRemove`, `MessageDisplay` and `CwdChanged`. [hookEvents.ts](../src/core/registry/hookEvents.ts) lists what each event matches (checked 2026-12-16). A matcher that is an array is invalid and can stop the file's other hooks from loading ([source](https://code.claude.com/docs/en/debug-your-config.md#check-hooks)).
 
 **Finding the script:**
 
@@ -296,6 +296,8 @@ Source: [Subagents](https://code.claude.com/docs/en/sub-agents.md#choose-the-sub
 | Unknown field | Ignored |
 
 **Known fields:** `name` `description` `tools` `disallowedTools` `model` `permissionMode` `maxTurns` `autoCompactWindow` `skills` `mcpServers` `hooks` `memory` `background` `effort` `isolation` `color` `initialPrompt` `omitClaudeMd` `experimental`
+
+**`tools` and `disallowedTools`:** a comma-separated line or a YAML list. `mcp__<server>__*` names every tool of a server. No subagent gets `AskUserQuestion`, `EnterPlanMode`, `ScheduleWakeup`, `Workflow` and a few others, even when listed ([source](https://code.claude.com/docs/en/sub-agents.md#available-tools)), so Config Studio doesn't suggest them.
 
 ## 9. Skills
 

@@ -40,6 +40,8 @@ export interface Problem {
   message: string;
   /** The other place it is about. */
   related?: { file: string; range: Range; message: string };
+  /** A missing hook script, and the project it belongs to. */
+  script?: { file: string; project?: string };
 }
 
 export interface ConfigItem {

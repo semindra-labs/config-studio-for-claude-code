@@ -56,6 +56,7 @@ export function buildOverview(snapshot: ConfigSnapshot, problems: readonly Probl
     if (!rows.length) return [];
     const { label, kind } = SECTIONS[section];
     const node = marked({ ...group(`section/${section}`, label, ICONS[kind], rows), description: String(countItems(section, snapshot)) });
+    if (section === 'permissions' || section === 'hooks' || section === 'mcp' || section === 'agents' || section === 'skills') node.add = section;
     return [kind === 'plugin' ? { ...node, tooltip: 'Plugins named in settings files. What a plugin contains is not listed.' } : node];
   });
   const context: Context = { byFile: groupByFile(problems) };
@@ -195,11 +196,11 @@ function itemNode(id: string, found: Found<ConfigItem>, context: Context, showSc
 }
 
 function editable(item: ConfigItem): Pick<TreeNode, 'edit'> {
-  const kinds: Partial<Record<ItemKind, TreeNode['edit']>> = { permission: 'rule', setting: 'setting', hook: 'hook' };
+  const kinds: Partial<Record<ItemKind, TreeNode['edit']>> = { permission: 'rule', setting: 'setting', hook: 'hook', mcpServer: 'server' };
   const edit = kinds[item.kind];
   const brokenFile = item.status === 'ignored' && !item.issue;
-  const inSettings = /^settings(\.local)?\.json$/.test(path.basename(item.origin.file));
-  return edit && inSettings && !brokenFile && item.origin.scope !== 'managed' ? { edit } : {};
+  const ours = (edit === 'server' ? /^\.mcp\.json$/ : /^settings(\.local)?\.json$/).test(path.basename(item.origin.file));
+  return edit && ours && !brokenFile && item.origin.scope !== 'managed' ? { edit } : {};
 }
 
 /** A hook shows its event as the name, and its matcher after it. */

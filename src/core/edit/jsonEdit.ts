@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { findWrongTypes } from '../check/valueTypes';
 import { parseJson } from '../parse/json';
-import { getEntry, toValue, type Entry, type ValueNode } from '../parse/node';
+import { getEntry, getString, toValue, type Entry, type ValueNode } from '../parse/node';
 import type { Position } from '../types';
 
 // Changes only the characters that have to change, so comments on the side, spacing and order stay as they are.
@@ -19,12 +19,12 @@ export interface Edit {
 }
 
 /** Adds a value at the end of a list, and makes the list when there is none. */
-export function addToList(text: string, path: string[], value: string): Edit {
+export function addToList(text: string, path: string[], value: unknown): Edit {
   const source = open(text);
   const list = find(source.root, path);
   if (list && list.kind !== 'array') throw new EditError('This setting is not a list in this file.');
-  if (list?.items.some((i) => i.kind === 'scalar' && i.value === value)) return { text, changed: false };
-  const after = list ? insert(source.text, list, JSON.stringify(value), source) : set(source, path, [value]);
+  if (list?.items.some((i) => isDeepStrictEqual(toValue(i), value))) return { text, changed: false };
+  const after = list ? insert(source.text, list, { value }, source) : set(source, path, [value]);
   return verified(source, after, (root) => {
     const items = make(root, path.slice(0, -1));
     const key = path[path.length - 1]!;
@@ -37,6 +37,15 @@ export function setValue(text: string, path: string[], value: unknown): Edit {
   const existing = find(source.root, path);
   if (existing && isDeepStrictEqual(toValue(existing), value)) return { text, changed: false };
   return verified(source, set(source, path, value), (root) => define(make(root, path.slice(0, -1)), path[path.length - 1]!, value));
+}
+
+/** Adds a hook to the group with the same matcher, or in a new group. */
+export function addHook(text: string, event: string, matcher: string, handler: Record<string, unknown>): Edit {
+  const groups = find(open(text).root, ['hooks', event]);
+  const items = groups?.kind === 'array' ? groups.items : [];
+  const same = items.findIndex((g) => g.kind === 'object' && g.entries.every((e) => e.key === 'matcher' || e.key === 'hooks') && getEntry(g, 'hooks')?.value.kind === 'array' && (getEntry(g, 'matcher') ? getString(g, 'matcher') : '') === matcher);
+  if (same >= 0) return addToList(text, ['hooks', event, String(same), 'hooks'], handler);
+  return addToList(text, ['hooks', event], { ...(matcher ? { matcher } : {}), hooks: [handler] });
 }
 
 /** Removes a setting or a list entry. */
@@ -162,8 +171,8 @@ function set(source: Source, path: string[], value: unknown): string {
 }
 
 /** Adds at the end, written the same way as what is there already. */
-function insert(text: string, into: ValueNode, content: string | { key: string; value: unknown }, source: Source): string {
-  const render = (indent: string) => (typeof content === 'string' ? content : `${JSON.stringify(content.key)}: ${format(content.value, indent, source)}`);
+function insert(text: string, into: ValueNode, content: { key?: string; value: unknown }, source: Source): string {
+  const render = (indent: string, short = false) => (content.key === undefined ? '' : `${JSON.stringify(content.key)}: `) + (short ? oneLine(content.value) : format(content.value, indent, source));
   const last = children(into).pop();
   if (!last) {
     const outer = indentAt(text, into.start);
@@ -174,7 +183,9 @@ function insert(text: string, into: ValueNode, content: string | { key: string; 
   const before = text.slice(lineStart, last[0]);
   const ownLine = /^[ \t]*$/.test(before) && lineStart > into.start;
   const separator = ownLine ? `,${source.eol}${before}` : ', ';
-  return text.slice(0, last[1]) + separator + render(ownLine ? before : indentAt(text, last[0])) + text.slice(last[1]);
+  const neighbour = text.slice(...last);
+  const short = !ownLine || (/[}\]]$/.test(neighbour) && !/[\r\n]/.test(neighbour) && !/[[{]\s*[\]}]$/.test(neighbour));
+  return text.slice(0, last[1]) + separator + render(ownLine ? before : '', short) + text.slice(last[1]);
 }
 
 function indentAt(text: string, offset: number): string {
@@ -183,6 +194,14 @@ function indentAt(text: string, offset: number): string {
 
 function format(value: unknown, indent: string, source: Source): string {
   return JSON.stringify(value, null, source.unit).split('\n').join(source.eol + indent);
+}
+
+/** `{ "a": [1, 2] }` */
+function oneLine(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(oneLine).join(', ')}]`;
+  if (typeof value !== 'object' || value === null) return JSON.stringify(value);
+  const entries = Object.entries(value);
+  return entries.length ? `{ ${entries.map(([key, v]) => `${JSON.stringify(key)}: ${oneLine(v)}`).join(', ')} }` : '{}';
 }
 
 function make(root: Record<string, unknown>, path: string[]): Record<string, unknown> {

@@ -2,7 +2,18 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, readdir, readFile, rename, stat, unlink } from 'node:fs/promises';
 import * as path from 'node:path';
 import { NodeFs } from '../fs';
+import { newScript } from './create';
 import { EditError } from './jsonEdit';
+
+/** What Config Studio changes. `script`: only made when it doesn't exist yet, never changed. */
+export type Editable = 'json' | 'markdown' | 'script';
+
+export function editable(file: string): Editable | undefined {
+  if (!path.isAbsolute(file)) return undefined;
+  if (JSON_FILES.has(path.basename(file))) return 'json';
+  if (MARKDOWN.test(file)) return 'markdown';
+  return newScript(file) === undefined ? undefined : 'script';
+}
 
 export interface FileChange {
   file: string;
@@ -18,12 +29,14 @@ export interface Backup {
   text: string;
 }
 
-const EDITABLE = new Set(['settings.json', 'settings.local.json']);
+/** Agents, skills, commands and rules: Markdown files in the folders where Claude Code looks for them. */
+const MARKDOWN = /[\\/](?:(?:agents|commands|rules)[\\/](?:.+[\\/])?[^\\/]+\.md|skills[\\/][^\\/]+[\\/]SKILL\.md)$/i;
+const JSON_FILES = new Set(['settings.json', 'settings.local.json', '.mcp.json']);
 const KEPT = 20;
 const BOM = '\ufeff';
 
 /**
- * The only code that changes a Claude Code file. It writes settings files and nothing else, saves a copy
+ * The only code that changes a file. It writes the files named by `editable` and nothing else, saves a copy
  * first, and stops when the file isn't what the user saw in the preview.
  */
 export class ConfigWriter {
@@ -60,7 +73,7 @@ export class ConfigWriter {
     for (const name of await this.backupNames()) {
       try {
         const { file, time, text } = JSON.parse(await readFile(path.join(this.backupDir, name), 'utf8')) as Partial<Backup>;
-        if (typeof file === 'string' && typeof time === 'string' && typeof text === 'string' && EDITABLE.has(path.basename(file))) result.push({ file, time, text });
+        if (typeof file === 'string' && typeof time === 'string' && typeof text === 'string' && ['json', 'markdown'].includes(editable(file) ?? '')) result.push({ file, time, text });
       } catch {
         // A damaged copy isn't offered.
       }
@@ -69,10 +82,11 @@ export class ConfigWriter {
   }
 
   private check(file: string): void {
-    if (!path.isAbsolute(file) || !EDITABLE.has(path.basename(file))) throw new EditError('Config Studio only changes settings files.');
+    if (!editable(file)) throw new EditError('Config Studio doesn\'t change this kind of file.');
   }
 
   private async unchanged({ file, before }: FileChange): Promise<void> {
+    if (before !== undefined && editable(file) === 'script') throw new EditError('This script already exists, so it was not changed.');
     if ((await this.read(file)) !== before) throw new EditError('The file changed in the meantime, so nothing more was written. Try again.');
   }
 
@@ -94,7 +108,9 @@ export class ConfigWriter {
   /** Writes a new file next to it and swaps them, so a crash can't leave half a file. */
   private async write({ file, before, after }: FileChange): Promise<void> {
     let target = file;
-    let mode = 0o600;
+    // A script is started directly on macOS and Linux. Other project files get the usual rights, so a team can share them.
+    const kind = editable(file);
+    let mode = kind === 'script' ? 0o755 : /^settings/.test(path.basename(file)) ? 0o600 : 0o644;
     let start = '';
     if (before === undefined) await mkdir(path.dirname(file), { recursive: true });
     else {
@@ -106,10 +122,22 @@ export class ConfigWriter {
     const temporary = `${target}.${randomUUID().slice(0, 8)}.tmp`;
     try {
       await writeNew(temporary, start + after, mode);
-      await rename(temporary, target);
+      await swap(temporary, target);
     } catch {
       await unlink(temporary).catch(() => undefined);
       throw new EditError('The file could not be written. It was not changed.');
+    }
+  }
+}
+
+/** On Windows a virus scanner or indexer can hold a file for a moment, and the rename then fails. */
+async function swap(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(from, to);
+    } catch (e) {
+      if (attempt === 6 || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 50));
     }
   }
 }

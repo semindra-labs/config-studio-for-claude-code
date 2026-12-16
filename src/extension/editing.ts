@@ -10,18 +10,21 @@ import { NodeFs } from '../core/fs';
 import { MASK } from '../core/redact';
 import { pathKey, type Roots } from '../core/roots';
 import { projectNames, SCOPE_NAMES, type TreeNode } from '../core/tree';
+import { quoteValue } from '../core/edit/frontmatterEdit';
+import { newScript } from '../core/edit/create';
 import type { Position, Scope } from '../core/types';
+import type { FixTarget } from './creating';
 import type { ConfigStore, State } from './store';
 
 /** A place in a settings file, as of the last scan. */
 export interface Target {
   file: string;
   at: Position;
-  kind: 'rule' | 'setting' | 'hook';
+  kind: 'rule' | 'setting' | 'hook' | 'server';
 }
 
 const SCHEME = 'config-studio-preview';
-const NOUNS = { rule: 'rule', setting: 'setting', hook: 'hook' };
+const NOUNS = { rule: 'rule', setting: 'setting', hook: 'hook', server: 'MCP server' };
 
 /** Every change goes through here: make the new text, show the difference, ask, save a copy, write. */
 export class Editing implements vscode.TextDocumentContentProvider, vscode.Disposable {
@@ -52,7 +55,7 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     this.registration.dispose();
   }
 
-  private async guard(run: () => Promise<void>): Promise<void> {
+  async guard(run: () => Promise<void>): Promise<void> {
     if (!vscode.workspace.isTrusted) {
       void vscode.window.showWarningMessage('Trust this folder in VS Code before changing its configuration.');
       return;
@@ -95,14 +98,14 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     const edit = addToList(before ?? '', ['permissions', behavior.key], rule.trim());
     if (!edit.changed) throw new EditError(`This ${behavior.key} rule is already in ${SCOPE_NAMES[target.scope]} settings.`);
     const note = before === undefined && target.scope === 'local' ? ' This makes a new file. Check that git ignores it.' : before === undefined ? ' This makes a new file.' : '';
-    await this.confirm(`Add ${behavior.key} rule`, [{ file: target.file, before, after: edit.text }], `Add this ${behavior.key} rule to ${SCOPE_NAMES[target.scope]} settings?${note}`);
+    await this.propose(`Add ${behavior.key} rule`, [{ file: target.file, before, after: edit.text }], `Add this ${behavior.key} rule to ${SCOPE_NAMES[target.scope]} settings?${note}`);
   }
 
   private async remove(target: Target | undefined): Promise<void> {
     if (!target) return;
     const { before, place } = await this.locate(target);
     const edit = target.kind === 'hook' ? removeHook(before, place) : removeValue(before, place);
-    await this.confirm(`Remove ${NOUNS[target.kind]}`, [{ file: target.file, before, after: edit.text }], `Remove this ${NOUNS[target.kind]} from ${path.basename(target.file)}?`);
+    await this.propose(`Remove ${NOUNS[target.kind]}`, [{ file: target.file, before, after: edit.text }], `Remove this ${NOUNS[target.kind]} from ${path.basename(target.file)}?`);
   }
 
   private async moveToUser(target: Target | undefined): Promise<void> {
@@ -119,7 +122,7 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     // Added first: if the second file can't be written, the value is in both places and not lost.
     if (edit.changed) changes.unshift({ file, before: userBefore, after: edit.text });
     const danger = keys.join('.') === 'permissions.defaultMode' && value === 'bypassPermissions' ? ' With this value, Claude Code stops asking for permission.' : '';
-    await this.confirm('Move to User settings', changes, `Move "${keys.join('.')}" to User settings? It will then apply in all your projects.${danger}`);
+    await this.propose('Move to User settings', changes, `Move "${keys.join('.')}" to User settings? It will then apply in all your projects.${danger}`);
   }
 
   private async removeComma(target: Target | undefined): Promise<void> {
@@ -127,7 +130,7 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     const before = await this.read(target.file);
     if (before === undefined) throw new EditError('This file no longer exists.');
     const edit = removeTrailingComma(before, target.at);
-    await this.confirm('Remove trailing comma', [{ file: target.file, before, after: edit.text }], `Remove this comma from ${path.basename(target.file)}?`);
+    await this.propose('Remove trailing comma', [{ file: target.file, before, after: edit.text }], `Remove this comma from ${path.basename(target.file)}?`);
   }
 
   private async restore(): Promise<void> {
@@ -139,10 +142,10 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     const { file, text } = picked.backup;
     const before = await this.read(file);
     if (before === text) throw new EditError('The file is already the same as this backup.');
-    await this.confirm('Restore backup', [{ file, before, after: text }], `Replace ${path.basename(file)} with this backup?`);
+    await this.propose('Restore backup', [{ file, before, after: text }], `Replace ${path.basename(file)} with this backup?`);
   }
 
-  private async pickScope(title: string): Promise<{ scope: Scope; file: string } | undefined> {
+  async pickScope(title: string): Promise<{ scope: Scope; file: string } | undefined> {
     const state: State = await this.store.get();
     const roots = this.getRoots();
     const { projects } = state.snapshot;
@@ -165,12 +168,12 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     if (before === undefined) throw new EditError('This file no longer exists.');
     const found = pathAt(before, at);
     const place = kind === 'hook' ? found.slice(0, 5) : found;
-    const fits = kind === 'hook' ? place.length === 5 && place[0] === 'hooks' : kind === 'rule' ? place.length === 3 && place[0] === 'permissions' : place.length > 0;
+    const fits = kind === 'hook' ? place.length === 5 && place[0] === 'hooks' : kind === 'rule' ? place.length === 3 && place[0] === 'permissions' : kind === 'server' ? place.length === 2 && place[0] === 'mcpServers' : place.length > 0;
     if (!fits) throw new EditError('The file changed. Refresh and try again.');
     return { before, place };
   }
 
-  private async read(file: string): Promise<string | undefined> {
+  async read(file: string): Promise<string | undefined> {
     const { platform } = this.getRoots();
     if (vscode.workspace.textDocuments.some((d) => d.isDirty && d.uri.scheme === 'file' && pathKey(d.uri.fsPath, platform) === pathKey(file, platform))) {
       throw new EditError(`${path.basename(file)} has unsaved changes. Save or undo them first.`);
@@ -178,7 +181,8 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     return this.writer.read(file);
   }
 
-  private async confirm(title: string, changes: FileChange[], question: string): Promise<void> {
+  /** Shows the difference and writes it after Apply. True when it was written. */
+  async propose(title: string, changes: FileChange[], question: string): Promise<boolean> {
     const keys: string[] = [];
     const preview = (file: string, text: string): vscode.Uri => {
       const key = String(++this.count);
@@ -188,8 +192,9 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     };
     let hiddenChange = false;
     const sides = changes.map((c) => {
-      const left = maskFile(c.before ?? '');
-      const right = maskFile(c.after);
+      const isJson = c.file.endsWith('.json');
+      const left = maskFile(c.before ?? '', isJson);
+      const right = maskFile(c.after, isJson);
       hiddenChange ||= left.hidden !== right.hidden;
       return { file: vscode.Uri.file(c.file), left: preview(c.file, left.text), right: preview(c.file, right.text) };
     });
@@ -199,10 +204,11 @@ export class Editing implements vscode.TextDocumentContentProvider, vscode.Dispo
     else await vscode.commands.executeCommand('vscode.changes', name, sides.map((s) => [s.file, s.left, s.right]));
     try {
       const answer = await vscode.window.showInformationMessage(hiddenChange ? `${question} Values shown as ${MASK} change too.` : question, 'Apply', 'Cancel');
-      if (answer !== 'Apply') return;
+      if (answer !== 'Apply') return false;
       for (const { file } of changes) await this.read(file); // stops when one has unsaved changes by now
       await this.writer.apply(changes);
-      vscode.window.setStatusBarMessage('Config Studio: saved. A backup was kept.', 5000);
+      vscode.window.setStatusBarMessage(changes.some((c) => c.before !== undefined) ? 'Config Studio: saved. A backup was kept.' : 'Config Studio: created.', 5000);
+      return true;
     } finally {
       const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.label.startsWith(name));
       await vscode.window.tabGroups.close(tabs);
@@ -223,7 +229,7 @@ function toTarget(argument: unknown): Target | undefined {
 /** Quick fixes for Config Studio's own problems. They open the same preview as everything else. */
 export class QuickFixes implements vscode.CodeActionProvider, vscode.Disposable {
   private readonly registration = vscode.languages.registerCodeActionsProvider(
-    [{ scheme: 'file', pattern: '**/settings.json' }, { scheme: 'file', pattern: '**/settings.local.json' }],
+    ['settings.json', 'settings.local.json', '.mcp.json', '{agents,commands,rules}/**/*.md', 'skills/*/SKILL.md'].map((name) => ({ scheme: 'file', pattern: `**/${name}` })),
     this,
     { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] },
   );
@@ -235,28 +241,40 @@ export class QuickFixes implements vscode.CodeActionProvider, vscode.Disposable 
     if (!own.length || document.isDirty || !vscode.workspace.isTrusted) return [];
     const state = await this.store.get().catch(() => undefined);
     const key = pathKey(document.uri.fsPath, state?.platform ?? 'linux');
-    const file = state && [state.snapshot.shared, ...state.snapshot.projects].flatMap((l) => l.files).find((f) => f.kind === 'settings' && pathKey(f.path, state.platform) === key);
-    if (!file || file.scope === 'managed') return [];
+    const file = state && [state.snapshot.shared, ...state.snapshot.projects].flatMap((l) => l.files).find((f) => pathKey(f.path, state.platform) === key);
+    if (!state || !file || file.scope === 'managed') return [];
+    const isJson = file.path.endsWith('.json');
     return own.flatMap((diagnostic) => {
       const at = { line: diagnostic.range.start.line, character: diagnostic.range.start.character };
-      const fix = (title: string, command: string, kind: Target['kind']) => {
+      const fix = (title: string, command: string, extra: Partial<Target & FixTarget> = {}) => {
         const action = new vscode.CodeAction(title, vscode.CodeActionKind.QuickFix);
         action.diagnostics = [diagnostic];
-        action.command = { title, command: `configStudio.${command}`, arguments: [{ file: file.path, at, kind } satisfies Target] };
+        action.command = { title, command: `configStudio.${command}`, arguments: [{ file: file.path, at, ...extra }] };
         return action;
       };
       switch (diagnostic.code) {
         case 'strict-json':
-          return diagnostic.message.startsWith('Trailing comma') ? [fix('Remove this comma...', 'removeComma', 'setting')] : [];
+          return diagnostic.message.startsWith('Trailing comma') ? [fix('Remove this comma...', 'removeComma', { kind: 'setting' })] : [];
         case 'rule-conflict':
         case 'rule-invalid':
         case 'rule-no-effect':
-          return [fix('Remove this rule...', 'removeItem', 'rule')];
+          return [fix('Remove this rule...', 'removeItem', { kind: 'rule' })];
         case 'scope-ignored':
-          return [fix('Move to User settings...', 'moveToUser', 'setting'), fix('Remove this setting...', 'removeItem', 'setting')];
-        case 'hook-script':
+          return [fix('Move to User settings...', 'moveToUser', { kind: 'setting' }), fix('Remove this setting...', 'removeItem', { kind: 'setting' })];
+        case 'yaml-syntax':
+          return quoteValue(document.getText(), at.line) ? [fix('Put this value in quotes...', 'quoteValue')] : [];
+        case 'hook-script': {
+          const script = state.problems.find((p) => p.file === file.path && p.code === 'hook-script' && p.range.start.line === at.line && p.range.start.character === at.character)?.script;
+          const create = script && newScript(script.file) ? [fix(`Create ${path.basename(script.file)}...`, 'createScript')] : [];
+          return [...create, ...(isJson ? [fix('Choose another script...', 'chooseScript'), fix('Remove this hook...', 'removeItem', { kind: 'hook' })] : [])];
+        }
+        case 'invalid-name':
+          return [fix('Change the name...', 'setField', { field: 'name' })];
         case 'missing-field':
-          return [fix('Remove this hook...', 'removeItem', 'hook')];
+          if (file.kind === 'mcp') return [...(diagnostic.message.includes('no "type"') ? [fix('Add "type": "http"...', 'addServerType')] : []), fix('Remove this server...', 'removeItem', { kind: 'server' })];
+          if (file.kind === 'settings') return [fix('Remove this hook...', 'removeItem', { kind: 'hook' })];
+          if (diagnostic.message.startsWith('It has no "name"')) return [fix('Add a name...', 'setField', { field: 'name' })];
+          return diagnostic.message.startsWith('It has no "description"') ? [fix('Add a description...', 'setField', { field: 'description' })] : [];
         default:
           return [];
       }

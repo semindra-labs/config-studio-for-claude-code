@@ -143,12 +143,13 @@ async function missingScripts(snapshot: ConfigSnapshot, fs: ReadFs, roots: Roots
   const result: Problem[] = [];
   const check = async (item: ConfigItem, dirs: string[]): Promise<void> => {
     if (item.kind !== 'hook' || item.status === 'ignored' || !item.raw) return;
-    const scripts = (dirs.length ? dirs : [undefined]).map((dir) => hookScript(item.raw!.reveal(), dir, roots.home, roots.platform));
     let missing: ScriptPath | undefined;
-    for (const script of scripts) {
+    let project: string | undefined;
+    for (const dir of dirs.length ? dirs : [undefined]) {
+      const script = hookScript(item.raw.reveal(), dir, roots.home, roots.platform);
       // A user hook can be meant for one of the open projects only.
       if (!script || (await fs.kind(script.file)) !== 'missing') return;
-      missing ??= script;
+      if (!missing) [missing, project] = [script, dir];
     }
     if (!missing) return;
     const own = item.origin.scope === 'project' || item.origin.scope === 'local';
@@ -161,6 +162,7 @@ async function missingScripts(snapshot: ConfigSnapshot, fs: ReadFs, roots: Roots
       severity: missing.relative || (missing.inProject && !own) ? 'warning' : 'error',
       code: 'hook-script',
       message,
+      script: { file: missing.file, ...(project ? { project } : {}) },
     });
   };
   const dirs = snapshot.projects.map((p) => p.dir);
