@@ -138,7 +138,7 @@ You need Node.js 22 or later.
 npm install
 npm test
 npm run package
-code --install-extension releases/config-studio-for-claude-code-0.6.2.vsix
+code --install-extension releases/config-studio-for-claude-code-1.0.0.vsix
 ```
 
 The package goes to `releases/`, with the version in its name.

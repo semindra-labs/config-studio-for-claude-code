@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0
+
+First version on the Visual Studio Marketplace. It is the same as 0.6.4:
+
+- See all your Claude Code configuration in one place, and which file each value comes from.
+- Find mistakes in settings, permission rules, hooks, MCP servers, agents and skills, with quick fixes for many of them.
+- Change settings and agents in a form, and add rules, hooks, servers, agents and skills. You see a preview before anything is saved, and a backup is kept.
+
 ## 0.6.4
 
 - High-contrast themes: ticked boxes in a form keep their outline, and the mark of a changed field is easy to see.
