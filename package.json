@@ -1,13 +1,13 @@
 {
   "name": "config-studio-for-claude-code",
   "displayName": "Config Studio for Claude Code",
-  "description": "See all your Claude Code configuration in one place: what is active, where it comes from, and what is wrong with it.",
+  "description": "See which Claude Code settings are in effect, which file each one comes from, and what is wrong. Covers settings.json, permissions, hooks, MCP servers, agents, skills and CLAUDE.md.",
   "icon": "media/icon.png",
   "galleryBanner": {
     "color": "#2b1a14",
     "theme": "dark"
   },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "publisher": "semindra-labs",
   "license": "MIT",
@@ -24,23 +24,40 @@
     "vscode": "^1.90.0"
   },
   "categories": [
+    "AI",
     "Linters",
     "Other"
   ],
   "keywords": [
     "claude",
     "claude code",
+    "claude-code",
+    "claude code settings",
+    "claude code config",
+    "claude code permissions",
+    "claude code hooks",
+    "claude code mcp",
+    "claude code agents",
+    "claude code skills",
+    "claude settings",
+    "claude config",
     "settings",
+    "settings.json",
+    "settings.local.json",
     "permissions",
     "hooks",
     "mcp",
     "mcp servers",
+    ".mcp.json",
     "agents",
     "subagents",
     "skills",
+    "slash commands",
     "CLAUDE.md",
     "configuration",
-    "settings.json"
+    "config",
+    "linter",
+    "validator"
   ],
   "main": "./dist/extension.js",
   "extensionKind": [

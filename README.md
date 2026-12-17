@@ -6,6 +6,14 @@ Claude Code reads settings, permission rules, hooks, MCP servers, agents, skills
 
 ![The Overview starts with the problems to fix, then lists settings files, rules, hooks and agents. The open settings file says that its model is overridden by the Local file.](docs/media/overview.png)
 
+## When it helps
+
+- **Claude Code still asks about a command you allowed.** An ask rule in another file is checked first, or the folder isn't trusted yet.
+- **You set a model, and another one is used.** Your Local settings override the Project and User settings.
+- **A hook never runs.** Its script doesn't exist, or the name of its event is misspelled.
+- **A deny rule such as `Write(secrets/**)` blocks nothing.** Claude Code checks paths against `Edit(...)` and `Read(...)` rules only.
+- **All settings in a file are ignored.** One trailing comma is enough for that.
+
 > **Careful and private.** Config Studio for Claude Code changes a file only after you see the difference and choose **Apply**, and it keeps a backup. It never runs anything it finds, and makes no network requests. [Details below](#privacy-and-safety).
 
 This is an independent project. It isn't made or endorsed by Anthropic.
@@ -143,6 +151,12 @@ There are no default keyboard shortcuts. You can add your own in Keyboard Shortc
 
 "Effective" therefore means: according to the files on this machine. The rules come from the Claude Code documentation as of December 2026, and Claude Code changes often. Where the documentation is unclear, the extension says so or stays quiet.
 
+## Feedback
+
+Is a warning wrong, or a setting missing? [Open an issue](https://github.com/semindra-labs/config-studio-for-claude-code/issues). Claude Code changes often, so these reports help the most. Remove secrets from anything you paste.
+
+If the extension helped you, a [rating on the Marketplace](https://marketplace.visualstudio.com/items?itemName=semindra-labs.config-studio-for-claude-code&ssr=false#review-details) helps others find it.
+
 ## Build it yourself
 
 You need Node.js 22 or later.
@@ -151,7 +165,7 @@ You need Node.js 22 or later.
 npm install
 npm test
 npm run package
-code --install-extension releases/config-studio-for-claude-code-1.0.0.vsix
+code --install-extension releases/config-studio-for-claude-code-1.0.1.vsix
 ```
 
 The package goes to `releases/`, with the version in its name.

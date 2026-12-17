@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- The description, categories and search words in the Marketplace say more clearly what the extension covers. Nothing else in the extension has changed.
+- The README starts with the problems the extension helps with, and says where to send feedback.
+
 ## 1.0.0
 
 First version on the Visual Studio Marketplace. It is the same as 0.6.4:
