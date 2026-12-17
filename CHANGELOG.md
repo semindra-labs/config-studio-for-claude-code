@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3
+
+- The side bar and the tab of a form show the extension's icon. The status bar shows sliders in place of a gear.
+
 ## 0.6.2
 
 - The extension is now called **Config Studio for Claude Code**. Its ID, settings and backups stay the same.

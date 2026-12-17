@@ -97,6 +97,7 @@ export class Forms implements vscode.Disposable {
       // Keeps what was typed while the preview is in front.
       retainContextWhenHidden: true,
     });
+    panel.iconPath = vscode.Uri.joinPath(media, 'icon.png');
     this.panels.set(key, panel);
     let last = '';
     const post = async (message: Record<string, unknown>) => {

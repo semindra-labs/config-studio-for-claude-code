@@ -12,7 +12,7 @@ export function createStatusItem(store: ConfigStore): vscode.Disposable {
     if (!state) return item.hide();
     const files = new Set([state.snapshot.shared, ...state.snapshot.projects].flatMap((l) => l.files.map((f) => f.path))).size;
     const count = needsAttention(state.problems).length;
-    item.text = `$(settings-gear) Config Studio for Claude Code: ${count ? plural(count, 'problem') : 'no problems'}`;
+    item.text = `$(settings) Config Studio for Claude Code: ${count ? plural(count, 'problem') : 'no problems'}`;
     item.tooltip = `${plural(files, 'Claude Code configuration file')} found. ${problemCounts(state.problems)}`;
     item.show();
   };
