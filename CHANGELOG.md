@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- The README starts with a short demo. Nothing in the extension has changed.
+
 ## 1.0.1
 
 - The description, categories and search words in the Marketplace say more clearly what the extension covers. Nothing else in the extension has changed.

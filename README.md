@@ -4,7 +4,7 @@ See all your Claude Code configuration in one place: what is set, which file win
 
 Claude Code reads settings, permission rules, hooks, MCP servers, agents, skills and instructions from many files in several places. Config Studio for Claude Code finds them, shows how they combine, and points out mistakes.
 
-![The Overview starts with the problems to fix, then lists settings files, rules, hooks and agents. The open settings file says that its model is overridden by the Local file.](docs/media/overview.png)
+![Demo: the extension finds a deny rule that blocks nothing, then shows that a Local file overrides the model. The override is removed after a preview.](docs/media/demo.gif)
 
 ## When it helps
 
@@ -47,6 +47,8 @@ To install from a file, download the `.vsix` from the [latest release](https://g
 | Local | You, in this project |
 | Project | Everyone who works in this project |
 | User | You, in all your projects |
+
+![The Overview starts with the problems to fix, then lists settings files, rules, hooks and agents. The open settings file says that its model is overridden by the Local file.](docs/media/overview.png)
 
 **Effective Config.** The final value of each setting, the file it comes from and what it overrides. Permission rules from all files are shown together, in the order Claude Code checks them.
 
@@ -165,7 +167,7 @@ You need Node.js 22 or later.
 npm install
 npm test
 npm run package
-code --install-extension releases/config-studio-for-claude-code-1.0.1.vsix
+code --install-extension releases/config-studio-for-claude-code-1.0.2.vsix
 ```
 
 The package goes to `releases/`, with the version in its name.
