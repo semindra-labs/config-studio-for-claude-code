@@ -10,6 +10,19 @@ Claude Code reads settings, permission rules, hooks, MCP servers, agents, skills
 
 This is an independent project. It isn't made or endorsed by Anthropic.
 
+## Install
+
+- **VS Code:** [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=semindra-labs.config-studio-for-claude-code)
+- **Cursor, Windsurf, VSCodium and other editors based on VS Code:** [Open VSX](https://open-vsx.org/extension/semindra-labs/config-studio-for-claude-code)
+
+You can also search for **Config Studio for Claude Code** in the Extensions view, or run:
+
+```
+code --install-extension semindra-labs.config-studio-for-claude-code
+```
+
+To install from a file, download the `.vsix` from the [latest release](https://github.com/semindra-labs/config-studio-for-claude-code/releases/latest).
+
 ## Getting started
 
 1. Open a project folder in VS Code.
