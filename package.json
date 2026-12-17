@@ -7,7 +7,7 @@
     "color": "#2b1a14",
     "theme": "dark"
   },
-  "version": "0.6.3",
+  "version": "0.6.4",
   "private": true,
   "publisher": "semindra-labs",
   "license": "MIT",
@@ -108,7 +108,7 @@
       "view/title": [
         {
           "submenu": "configStudio.add",
-          "when": "view == configStudio.overview",
+          "when": "isWorkspaceTrusted && view == configStudio.overview",
           "group": "navigation@0"
         },
         {
@@ -130,42 +130,42 @@
       "view/item/context": [
         {
           "command": "configStudio.removeItem",
-          "when": "viewItem =~ /^configStudio\\.edit\\./",
+          "when": "isWorkspaceTrusted && viewItem =~ /^configStudio\\.edit\\./",
           "group": "7_modification"
         },
         {
           "command": "configStudio.addRule",
-          "when": "viewItem == configStudio.add.permissions",
+          "when": "isWorkspaceTrusted && viewItem == configStudio.add.permissions",
           "group": "inline"
         },
         {
           "command": "configStudio.addHook",
-          "when": "viewItem == configStudio.add.hooks",
+          "when": "isWorkspaceTrusted && viewItem == configStudio.add.hooks",
           "group": "inline"
         },
         {
           "command": "configStudio.addMcpServer",
-          "when": "viewItem == configStudio.add.mcp",
+          "when": "isWorkspaceTrusted && viewItem == configStudio.add.mcp",
           "group": "inline"
         },
         {
           "command": "configStudio.newAgent",
-          "when": "viewItem == configStudio.add.agents",
+          "when": "isWorkspaceTrusted && viewItem == configStudio.add.agents",
           "group": "inline"
         },
         {
           "command": "configStudio.newSkill",
-          "when": "viewItem == configStudio.add.skills",
+          "when": "isWorkspaceTrusted && viewItem == configStudio.add.skills",
           "group": "inline"
         },
         {
           "command": "configStudio.editInForm",
-          "when": "viewItem == configStudio.form",
+          "when": "isWorkspaceTrusted && viewItem == configStudio.form",
           "group": "inline"
         },
         {
           "command": "configStudio.editInForm",
-          "when": "viewItem == configStudio.form",
+          "when": "isWorkspaceTrusted && viewItem == configStudio.form",
           "group": "1_edit"
         }
       ],

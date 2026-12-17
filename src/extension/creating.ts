@@ -184,7 +184,9 @@ export class Creating implements vscode.Disposable {
     const change = replaceScript(valueAt(before, place), picked[0].fsPath, project, scope !== 'user', home, platform);
     if (!change) throw new EditError('This file can\'t be used here. Its path has special characters, or its name has no extension.');
     const edit = setValue(before, [...place.map(String), ...change.path], change.value);
-    await this.editing.propose('Change hook script', [{ file: target.file, before, after: edit.text }], `Run ${path.basename(picked[0].fsPath)} in this hook?`);
+    const onlyHere = scope === 'project' && project && !containsPath(project, picked[0].fsPath, platform);
+    const question = `Run ${path.basename(picked[0].fsPath)} in this hook?${onlyHere ? ' It is outside the project, so the hook only works on computers that have it in the same place.' : ''}`;
+    await this.editing.propose('Change hook script', [{ file: target.file, before, after: edit.text }], question);
   }
 
   private async setField({ file, field }: FixTarget): Promise<void> {

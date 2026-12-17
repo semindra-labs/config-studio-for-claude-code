@@ -265,6 +265,17 @@ button.icon:hover {
   transform: translateY(-1px) rotate(45deg);
 }
 
+/* High-contrast themes leave the button colour out, and their colour for changes is hard to see. */
+.vscode-high-contrast .tool input,
+.vscode-high-contrast-light .tool input {
+  border-color: var(--vscode-contrastBorder);
+}
+
+.vscode-high-contrast .field.changed,
+.vscode-high-contrast-light .field.changed {
+  border-left-color: var(--vscode-foreground);
+}
+
 footer {
   position: sticky;
   bottom: 0;

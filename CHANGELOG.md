@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.4
+
+- High-contrast themes: ticked boxes in a form keep their outline, and the mark of a changed field is easy to see.
+- The buttons that add, edit or remove are hidden in a folder you don't trust. They did nothing there.
+- "Choose another script..." says so when the script is outside the project, because the settings are shared with your team.
+
 ## 0.6.3
 
 - The side bar and the tab of a form show the extension's icon. The status bar shows sliders in place of a gear.
