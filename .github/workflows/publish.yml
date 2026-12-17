@@ -1,6 +1,7 @@
 name: Publish
 
 # Push a tag such as v1.0.0 to publish that version. See docs/releasing.md.
+# Each place has its own job, so when one refuses, only that one has to run again.
 on:
   push:
     tags: ["v*"]
@@ -8,14 +9,13 @@ on:
 permissions: {}
 
 jobs:
-  publish:
+  package:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # signs in to the Marketplace without a stored token
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci
@@ -28,24 +28,58 @@ jobs:
           fi
       - run: npm test
       - run: npm run package
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vsix
           path: releases/*.vsix
           if-no-files-found: error
-      - name: Publish to the Marketplace
+
+  marketplace:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # signs in to the Marketplace without a stored token
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+          path: releases
+      - name: Publish to the Visual Studio Marketplace
         run: npx vsce publish --oidc --packagePath releases/*.vsix
 
+  open-vsx:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # signs in to Open VSX without a stored token
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+          path: releases
+      - name: Publish to Open VSX
+        run: npx --yes ovsx@1.5.0 publish releases/*.vsix --trusted-publishing
+
   release:
-    needs: publish
+    needs: marketplace
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: vsix
+          path: releases
       - name: Attach the package to a GitHub release
-        run: gh release create "$GITHUB_REF_NAME" *.vsix --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" releases/*.vsix --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
